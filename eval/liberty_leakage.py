@@ -54,7 +54,7 @@ _NAME_RE = re.compile(r"^(\w+?)_ASAP7_75t_(SRAM|SL|R|L)$")
 _VALUE_RE = re.compile(r"^\s*value\s*:\s*([-+0-9.eE]+)\s*;")
 _WHEN_RE = re.compile(r'^\s*when\s*:\s*"(.*)"\s*;')
 _PG_RE = re.compile(r"^\s*related_pg_pin\s*:\s*\"?(\w+)\"?\s*;")
-_AREA_RE = re.compile(r"^\s*area\s*:\s*([-+0-9.eE]+)\s*;")
+_AREA_RE = re.compile(r"^\s*area\s*:\s*([-+0-9.eE]+)\s*;?")
 _LITERAL_RE = re.compile(r"^(!?)(\w+)$")
 
 
