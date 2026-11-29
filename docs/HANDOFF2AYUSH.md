@@ -655,10 +655,36 @@ key (standard deviation, mean over keys):
 So the whole-trace designs, which have the smallest total variance at
 cycle 2, have the largest at cycle 3.
 
-**Status.** Signal is not attack success, so your one-column template attack
-(`cpa.py --model distance`, noise 0 and 2000 pW) is running on the cycle-3
-traces. Results will follow here. No three-column attack at cycle 3 is
-planned. Ankush has decided to leave cycle 3 out of the report for now.
+**The one-column attack at cycle 3 fails on every design.** Your template
+attack (`cpa.py --model distance`, profile seed 31, attack seed 99) on the
+cycle-3 traces reaches only chance after 400 000 traces, with or without
+2000 pW noise:
+
+| Design | Per-column success at 400k, no noise | With 2000 pW noise |
+|---|---|---|
+| Baseline | 0.262 | 0.260 |
+| Security `var`, w = 1e-6 | 0.255 | 0.259 |
+| Security whole | 0.258 | 0.254 |
+| Security whole, w = 1e-6 | 0.247 | 0.241 |
+
+(Chance is 0.25.) So the large per-column `var` at cycle 3 is not something a
+one-column attacker can use, and the earlier reading of it as "easier to
+attack than the baseline" does not hold for that attacker.
+
+Why: rescoring cycle 3 with 32 keys instead of 8 (`--groups 8`) leaves `var`
+about the same (signal-only design 7.07M pW², baseline 60.7k) but cuts the
+`key` interaction about 4× (3.45M → 0.96M; baseline 33.4k → 8.3k) and the
+nonce-only part about 10×. The cycle-3 signal depends on a column's nonce
+bits together with other columns' key bits, which is what one round of mixing
+produces: with few keys it looks like a per-column key interaction, and it
+shrinks as more keys are averaged. A one-column profile cannot use it.
+
+What remains established: the total data-dependent variance at cycle 3 is
+2.8–27× the baseline's (table above), so the designs do leak more at cycle 3.
+Whether an attacker can turn that into key recovery needs an attack that
+models the columns the round-1 output combines (the three-column attack of
+11.9, at cycle 3), which has not been run. Ankush has decided to leave cycle 3
+out of the report for now.
 
 **The common lesson of 11.3, 11.9 and 11.10.** The optimiser moves leakage to
 wherever its cost does not look: into combinations of columns, and into the
