@@ -809,16 +809,26 @@ python3 eval/mc_attack.py results/raw/traces_base_300ps.npz --noise 0 \
 **Task 2: the three-column attack at cycle 3.** 11.10 shows the security
 designs leak 2.8–27× more total variance one cycle later, and that your
 one-column attack cannot use it. Whether the three-column attack can is the
-open question. Regenerate the cycle-3 traces (about 28 min; the file is not
-in git) and run the attack (about 80 min):
+open question. Ankush has sent you the cycle-3 trace file,
+`traces_c3_300ps.npz` (332 MB), so there is no need to regenerate it. Check
+that it arrived intact (`sha256sum traces_c3_300ps.npz` must print
+`6b4c807288a459ed9f6e2bcb35a29df86f1f54d9ecf457ad4f3d0a687606a798`), put it in
+`results/raw/` (git-ignored) and run the attack (about 80 min):
+
+```
+python3 eval/mc_attack.py results/raw/traces_c3_300ps.npz --noise 0 2000 \
+    --json results/mc/mc_c3_300ps.json
+```
+
+For reference, the file was made with the command below (about 28 min). It
+uses the same seed as the cycle-2 trace file of 11.4, so the keys and nonces
+are identical and the two cycles can be compared execution by execution.
 
 ```
 python3 eval/traces.py --assign results/vt/leakage_300ps.json \
     results/vt/security_var_300ps_lw1e-6.json results/vt/security_whole_300ps.json \
     results/vt/security_whole_300ps_lw1e-6.json --experiments 20 --traces 400000 \
     --seed 2026 --point secondary --out results/raw/traces_c3_300ps.npz
-python3 eval/mc_attack.py results/raw/traces_c3_300ps.npz --noise 0 2000 \
-    --json results/mc/mc_c3_300ps.json
 ```
 
 `mc_attack.py` takes the attack point from the trace file's settings. Its
