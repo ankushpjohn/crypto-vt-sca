@@ -769,3 +769,97 @@ all six designs with attacks is several hours. My suggestion for the report:
 keep the reported numbers and state this as a limitation.
 
 Files: `results/nonces/` (design and common scores; README has the commands).
+
+### 11.13 Tasks for you (Ayush)
+
+Three tasks, in this order. Each writes to its own results folder, so none
+collides with what Ankush is doing (the multi-cycle cost, in `eval/` and
+`opt/`, and the attack on the 32 768-nonce design). Pull before you start and
+before every commit, and keep commits small. Report back as new subsections
+here (11.14 onwards).
+
+**Task 1: review the three-column attack (`eval/mc_attack.py`, 11.9).**
+Everything in 11.9 rests on code only Ankush's side has checked, and it is
+built on your `cpa.py` distance attack, so you are the best reviewer. Worth
+checking in particular:
+
+- `learn_templates`: each profiling key's own mean is removed before the
+  templates are averaged (otherwise the key-only leakage of the other
+  columns swamps templates built from about 8 keys per hypothesis);
+- `attack_key`: the centred, weighted distance is the same as your
+  `distance_curve`, with 64 classes and 64 hypotheses per triple instead of
+  4 and 4; hypotheses with an empty template entry are never chosen;
+- `column_scores`: each column lies in 15 triples, and for each of its 4 key
+  classes the best score among the 16 consistent hypotheses is added over
+  those triples.
+
+If you can, also reproduce the baseline row of `results/mc/mc_300ps.json`
+(198 / 1013 / 3006 traces for 50 / 80 / 90%). The same seed gives the same
+keys and nonces however many designs are in the file, so a baseline-only
+trace file is enough (about 5 min, then about 60–70 min for the attack, most
+of it profiling):
+
+```
+python3 eval/traces.py --assign results/vt/leakage_300ps.json --experiments 20 \
+    --traces 400000 --seed 2026 --out results/raw/traces_base_300ps.npz
+python3 eval/mc_attack.py results/raw/traces_base_300ps.npz --noise 0 \
+    --json /tmp/mc_check.json
+```
+
+**Task 2: the three-column attack at cycle 3.** 11.10 shows the security
+designs leak 2.8–27× more total variance one cycle later, and that your
+one-column attack cannot use it. Whether the three-column attack can is the
+open question. Regenerate the cycle-3 traces (about 28 min; the file is not
+in git) and run the attack (about 80 min):
+
+```
+python3 eval/traces.py --assign results/vt/leakage_300ps.json \
+    results/vt/security_var_300ps_lw1e-6.json results/vt/security_whole_300ps.json \
+    results/vt/security_whole_300ps_lw1e-6.json --experiments 20 --traces 400000 \
+    --seed 2026 --point secondary --out results/raw/traces_c3_300ps.npz
+python3 eval/mc_attack.py results/raw/traces_c3_300ps.npz --noise 0 2000 \
+    --json results/mc/mc_c3_300ps.json
+```
+
+`mc_attack.py` takes the attack point from the trace file's settings. Its
+cycle-3 path has never been run, so this is also its first test: the log
+should say `attack point: secondary`. Save the console output next to the
+JSON as `results/mc/mc_c3_300ps.txt` (`*.log` is git-ignored) and add a line
+to `results/mc/README.md`. For comparison, at cycle 2 the same designs need
+3006 / 6792 / 5176 / 5176 traces for 90% (11.9). On Ankush's laptop these runs
+used Windows Python with OpenBLAS, which is much faster than the WSL NumPy.
+
+**Task 3: let the evaluator stop in any cycle, then scan all cycles.**
+`eval/netlist_eval.py` evaluates cycle 2 (`primary`) and cycle 3
+(`secondary`) only. Proposed interface, which Ankush's multi-cycle cost will
+be written against:
+
+- `point` accepts a cycle number c, keeping `primary` = 2 and `secondary` = 3
+  as aliases. At cycle c the flip-flops hold `init_states(...)[c - 2]` of
+  `model/ascon_ref.py` (the state after c − 2 rounds), and the logic computes
+  the next round. Please check the valid range against the controller (we
+  think 2 to 14, with `done` high at 14) and what `busy` and `done` should be
+  in each cycle.
+- `Core.run(..., point=c)` returns the states of cycle c, so that
+  `scoring.py`, `traces.py`, `cpa.py` and `mc_attack.py`, which already pass
+  `point` through, work at any cycle unchanged; their `--point` options need
+  to accept a number.
+- Extend the self-check to every cycle: x0..x4 equal `init_states[c - 2]`.
+
+Then the scan, at 300 ps, for the five designs in 11.4 (baseline, `var`,
+`var` w = 1e-6, whole, whole w = 1e-6), every valid cycle:
+
+- per-column scores: `eval/scoring.py ... --point c` (8 keys × 4096, held-out
+  seed 7, a few seconds per cycle);
+- the total trace spread within a key, e.g.
+  `eval/traces.py ... --experiments 8 --traces 32768 --point c` (its last
+  lines print each design's spread).
+
+Put the results, a table per cycle and the commands in `results/cycles/`
+with a README. The question it answers: is cycle 3 the worst cycle for the
+security designs, or just the first bad one? That decides which cycles the
+multi-cycle cost has to include. Until your interface lands, Ankush builds
+the cost for cycles 2 and 3 only.
+
+Please answer the open questions in 11.11 and check 11.12 (it concerns your
+design) when you have time; they are not tasks in the code sense.
