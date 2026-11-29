@@ -885,3 +885,58 @@ reference.
 
 Please answer the open questions in 11.11 and check 11.12 (it concerns your
 design) when you have time; they are not tasks in the code sense.
+
+### 11.14 A cost over cycles 2 and 3: below the baseline in every cycle
+
+**The code** (uncommitted until its runs and attacks finish).
+`eval/wholevar.py` gains `WholeData(..., cycle=2 or 3)` and
+`MultiCycleCost`: the whole-trace variance summed over several cycles, built
+from the same keys and nonces in each. Every cycle is in raw pW² with one
+shared scale (the all-RVT variance at cycle 2), so a pW² counts the same in
+every cycle; the optional leakage term is counted once. The driver
+`eval/run_multicycle_assign.py` is `run_wholevar_assign.py` with
+`--cycles 2 3`; it scores the held-out data at every cycle and reports the
+held-out/training ratio, so overfitting (11.12) shows at once. Checks: the
+cycle-2 data is identical to before; a one-cycle `MultiCycleCost` equals
+`WholeVarCost`; over 200 random swaps the incremental delta matches
+recomputation to 7 × 10⁻¹³.
+
+**The results at 300 ps** (held-out seed 7; both meet timing: w = 0 WNS
++0.03 ps, hold +36.83 ps; w = 1e-6 WNS +0.01 ps, hold +51.53 ps; about 9 min
+each in WSL). Whole-trace variance, ratio to the baseline in the same cycle:
+
+| Design | Leakage (nW) | Cycle 2 | Cycle 3 |
+|---|---|---|---|
+| Baseline | 514 | 3.74M pW² | 5.36M pW² |
+| **Multi-cycle, w = 0** | **997** | **1.95M (0.52)** | **2.75M (0.51)** |
+| **Multi-cycle, w = 1e-6** | **782** | **2.01M (0.54)** | **2.81M (0.52)** |
+| Security `var` | 2190 | 3.20M (0.86) | 156.9M (29.3) |
+| Security `var`, w = 1e-6 | 726 | 3.06M (0.82) | 14.5M (2.70) |
+| Security whole | 1992 | 1.85M (0.49) | 143.1M (26.7) |
+| Security whole, w = 1e-6 | 742 | 1.66M (0.44) | 26.8M (5.00) |
+
+- They are the first security designs below the baseline in both cycles, by
+  about 1.9× in each. At cycle 2 the w = 0 design is almost as good as the
+  single-cycle whole-trace design (1.95M against 1.85M), so covering cycle 3
+  cost little.
+- With the stand-in of task 3, both are 0.51–0.54 of the baseline in
+  **every cycle from 2 to 14**: optimising cycles 2 and 3 did not push
+  leakage into any later cycle.
+- Fewer fast cells (w = 0: SRAM 1286, RVT 1338, LVT 234, SLVT 182; w = 1e-6:
+  1331, 1322, 258, 129; your `var` design has 336 SLVT). The w = 0 design
+  leaks about half as much as the earlier w = 0 security designs (997 nW
+  against about 2000); the low-power one costs 1.52× the baseline's power
+  for nearly the same gain.
+- No overfitting: held-out is 1.03–1.08× the training value.
+- Their per-column `var` at cycle 2 is 0.86–1.04M pW² (2.4–3.0× below the
+  baseline), so against your one-column attack they should be much weaker
+  than your design; that is the price of not moving leakage elsewhere.
+
+About 2× is what total variance allows at this period: timing needs fast
+cells somewhere, and they leak in every cycle. The difference from the
+earlier designs is that the 2× is real in every cycle instead of 26× in one
+cycle and up to 29× worse in the other twelve.
+
+**Pending:** the one-column attack at cycle 2 and the three-column attack at
+cycles 2 and 3 on both new designs (running). Lower total variance does not
+by itself mean a harder attack.
