@@ -847,29 +847,41 @@ be written against:
 - `point` accepts a cycle number c, keeping `primary` = 2 and `secondary` = 3
   as aliases. At cycle c the flip-flops hold `init_states(...)[c - 2]` of
   `model/ascon_ref.py` (the state after c − 2 rounds), and the logic computes
-  the next round. Please check the valid range against the controller (we
-  think 2 to 14, with `done` high at 14) and what `busy` and `done` should be
-  in each cycle.
+  the next round. The valid range is 2 to 14: the stand-in described below
+  found x0..x4 equal to `init_states[c - 2]` in every cycle 2–14, `busy` = 1
+  and `done` = 0 in cycles 2–13, and `busy` = 0, `done` = 1 in cycle 14.
 - `Core.run(..., point=c)` returns the states of cycle c, so that
   `scoring.py`, `traces.py`, `cpa.py` and `mc_attack.py`, which already pass
   `point` through, work at any cycle unchanged; their `--point` options need
   to accept a number.
 - Extend the self-check to every cycle: x0..x4 equal `init_states[c - 2]`.
 
-Then the scan, at 300 ps, for the five designs in 11.4 (baseline, `var`,
-`var` w = 1e-6, whole, whole w = 1e-6), every valid cycle:
+**Update (30 November): the scan has been done provisionally.** So as not to
+wait, Ankush's side wrote a throw-away stand-in (in his scratch space, not in
+the repository). It calls `Core`'s own internal helpers in the same order as
+`Core.run`, gives exactly `Core.run`'s states at cycles 2 and 3, and was
+checked against the golden model in every cycle. With it, the whole-trace
+variance of six 300 ps designs in every cycle (held-out seed 7, 8 keys × 4096
+nonces), as a ratio to the baseline in the same cycle:
 
-- per-column scores: `eval/scoring.py ... --point c` (8 keys × 4096, held-out
-  seed 7, a few seconds per cycle);
-- the total trace spread within a key, e.g.
-  `eval/traces.py ... --experiments 8 --traces 32768 --point c` (its last
-  lines print each design's spread).
+| Cycle | Baseline (pW²) | `var` | `var`, w = 1e-6 | whole | whole, w = 1e-6 | `var`, 32 768 nonces (11.12) |
+|---|---|---|---|---|---|---|
+| 2 | 3.74M | 0.86 | 0.82 | 0.49 | 0.44 | 1.28 |
+| 3 | 5.36M | 29.3 | 2.70 | 26.7 | 5.00 | 24.0 |
+| 4–14 | 5.23–5.37M | 28.5–30.0 | 2.73–2.83 | 26.2–27.7 | 5.02–5.18 | 23.4–24.5 |
 
-Put the results, a table per cycle and the commands in `results/cycles/`
-with a README. The question it answers: is cycle 3 the worst cycle for the
-security designs, or just the first bad one? That decides which cycles the
-multi-cycle cost has to include. Until your interface lands, Ankush builds
-the cost for cycles 2 and 3 only.
+After round 1 every cycle looks the same: cycles 4 to 14 match cycle 3 within
+a few per cent. So cycle 3 stands for all twelve later cycles, and every
+security design leaks more than the baseline in 12 of the 13 cycles an
+attacker can stop in (the 32 768-nonce design in all 13). A cost over cycles
+2 and 3 therefore covers every cycle, and that is what Ankush is running now.
+
+What remains of this task: the interface above, properly in
+`netlist_eval.py`, and a cross-check: rerun the whole-trace variance per
+cycle with your code (per-column scores are optional) and compare it with the
+table. Put the results and commands in `results/cycles/` with a README. Once
+they agree, the stand-in is deleted. Ankush can send it to you as a
+reference.
 
 Please answer the open questions in 11.11 and check 11.12 (it concerns your
 design) when you have time; they are not tasks in the code sense.
