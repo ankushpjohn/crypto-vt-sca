@@ -1,0 +1,574 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{siunitx}
+\usepackage{url}
+\sisetup{group-separator={\,},group-minimum-digits=4}
+
+% Open points for the authors. Set \showtodostrue to false before submission:
+% every \todo then disappears.
+\newif\ifshowtodos \showtodostrue
+\newcommand{\todo}[1]{\ifshowtodos\textcolor{red}{[#1]}\fi}
+
+\begin{document}
+
+\title{Security-Aware Threshold-Voltage Assignment Against Static Power
+Side-Channel Attacks on Ascon in 7\,nm FinFET}
+
+\author{\IEEEauthorblockN{Ankush Philip John}
+\IEEEauthorblockA{Indian Institute of Science\\Bengaluru, India}
+\and
+\IEEEauthorblockN{Ayush Kumar}
+\IEEEauthorblockA{Indian Institute of Science\\Bengaluru, India}}
+
+\maketitle
+
+\begin{abstract}
+The static power of a CMOS circuit depends on the logic values it holds, so
+an attacker who stops the clock can recover the key of a cryptographic core
+from its leakage current. Low-threshold-voltage (low-Vt) cells, which timing
+closure requires, amplify this signal, yet standard flows choose Vt flavours
+for timing and total leakage alone. We formulate Vt assignment as an
+optimisation: meet a fixed clock period while minimising the key-dependent
+static leakage, changing only the Vt flavour of each cell of an unchanged
+netlist. We implement a round-per-cycle Ascon-AEAD128 core in the ASAP7 7\,nm
+library, compute every cell's logic state per execution by gate-level
+evaluation, and use the library's per-state leakage to score and update the
+key-dependent signal exactly for each candidate swap inside a greedy
+timing-closure loop. Against a timing-driven assignment at the same clock
+period, with no area overhead, the security-driven assignment reduces the
+signal by $2.6\times$--$26\times$ and increases the traces a profiled
+attacker needs for 50\% per-column key recovery by $2.3\times$--$15\times$
+(and for 80\% by $3\times$ to more than $133\times$), at $1.11\times$--$1.41\times$
+the total static leakage. A reimplementation of LiCSPA, a recent
+flip-flop-based countermeasure, fails timing at the tightest period and gives
+no protection at the middle one.
+\end{abstract}
+
+\begin{IEEEkeywords}
+static power side-channel analysis, threshold voltage, Ascon, ASAP7,
+template attack, countermeasure, timing closure
+\end{IEEEkeywords}
+
+%======================================================================
+\section{Introduction}
+
+A standard cell's leakage current depends on its input state, so the static
+power of a cryptographic core reveals the data it holds. Static power attacks
+exploit this by halting the clock and averaging the leakage current. They
+have recovered keys from FPGAs~\cite{moradi2014} and ASICs, and they make
+attacks on first-order threshold implementations practical: a third-order
+static attack broke a PRESENT prototype chip with under 200\,000 traces,
+against about 5 million for dynamic power~\cite{moos2017}. Static leakage
+grows in importance at advanced nodes.
+
+Cells with a low threshold voltage are faster but leak more, and their
+leakage varies more with their state. Timing closure needs them on critical
+paths, so the choice of Vt flavour for each cell decides how much
+data-dependent leakage a design exposes. Bhandari et al.\ showed that the
+placement of low-Vt cells and the timing constraint, not speed alone,
+determine a design's resilience to static power attacks~\cite{bhandari2024}.
+Yet standard flows assign Vt flavours for timing and total leakage power only.
+
+We ask: under a fixed clock period, how should Vt flavours be assigned to
+every cell of a cryptographic core to minimise its exploitable static
+leakage, without adding area? Our contributions are:
+\begin{itemize}
+\item a key-dependent static-leakage signal that can be computed and updated
+exactly per cell swap, and a greedy timing-closure algorithm that uses it as
+its cost, covering combinational and sequential cells and adding no logic;
+\item an open-source flow (Yosys, OpenSTA, ASAP7) that produces a verified
+Ascon-AEAD128 netlist, simulated static-power traces and per-cell
+key-dependent leakage;
+\item an evaluation at three clock periods against a conventional
+timing-driven assignment and a reimplementation of LiCSPA~\cite{licspa},
+under correlation and template attacks, with confidence intervals.
+\end{itemize}
+
+%======================================================================
+\section{Background and Related Work}
+
+\subsection{Ascon and the attack point}
+
+Ascon-AEAD128~\cite{sp800232,ascon} operates on a 320-bit state of five
+64-bit words $x_0,\dots,x_4$. Initialisation loads
+$\mathit{IV}\,\|\,K\,\|\,N$ (a fixed 64-bit IV, a 128-bit key and a 128-bit
+nonce) and applies 12 rounds. Each round adds a round constant to $x_2$,
+applies a 5-bit S-box to each of the 64 bit-columns, and diffuses each word
+by XOR with two rotations of itself. In the first round, S-box column $j$
+takes one IV bit, two key bits ($x_1[j], x_2[j]$) and two nonce bits
+($x_3[j], x_4[j]$). With the key fixed, the column's output therefore takes
+four values, one for each value of its two nonce bits. An attacker who knows
+the nonce can test the four hypotheses for the two key bits of each column
+separately; 64 columns give the 128-bit key.
+
+\subsection{Static power attacks and countermeasures}
+
+Moradi gave the first practical key recovery from static
+power~\cite{moradi2014}; Moos et al.\ showed that threshold implementations
+do not raise its complexity much~\cite{moos2017}. Bhandari et al.\ studied
+the role of standard cells: replacing state-register flip-flops with LVT
+cells raised the traces needed by $3$--$5\times$, but the Vt choices outside
+the swept registers were made by a delay-driven timing repair with no
+security term~\cite{bhandari2024}. LiCSPA replaces randomly chosen state
+flip-flops with pairs of LVT flip-flops, one chosen at random per operation,
+and reports $79$--$96\times$ more traces at a few percent area on
+AES~\cite{licspa}. ASCENT searches synthesis recipes with learning and tree
+search to improve resilience, but changes Vt only indirectly and can raise
+delay~\cite{ascent}.
+
+To our knowledge, no prior work optimises the Vt flavour of every cell under
+a timing constraint with an explicit leakage objective, and no Vt-based
+static-power countermeasure has been evaluated against profiled attacks.
+
+\subsection{Metrics}
+
+We use the standard measures of side-channel security: the success rate of
+an attack and the number of traces needed to reach a given success
+rate~\cite{standaert2009}, and the signal-to-noise ratio (SNR), the variance
+of the data-dependent mean leakage over the variance of the
+rest~\cite{mangard2004}.
+
+%======================================================================
+\section{Threat and Leakage Model}
+
+The attacker controls the clock and stops it, low, one cycle after the core
+is started. At that moment the state register holds
+$\mathit{IV}\,\|\,K\,\|\,N$, the round counter is zero, and the round-1 logic
+has settled; the input ports hold their last values. The attacker measures
+the total static power with the key fixed and random known nonces, and has a
+profiling device of the same design with known keys.
+
+The static power of one execution is the sum over all cells of the leakage
+that the ASAP7 library~\cite{asap7} lists for the cell's Vt flavour and its
+logic state, meaning the values on all its pins, outputs included. For
+example, an RVT 2-input NAND leaks 27.1, 50.3, 54.7 and \SI{66.3}{\pico\watt}
+for inputs 00, 01, 10 and 11. Relative to RVT, the median cell leaks
+$0.23\times$ in the slowest flavour (called SRAM in ASAP7, the highest-Vt
+logic flavour), $9.6\times$ in LVT and $97\times$ in SLVT. All four flavours
+of a cell share function, pins and footprint, so a Vt assignment changes
+neither the logic nor the area. All results use the typical corner (TT,
+0.70\,V, 25\,\textdegree C).
+
+%======================================================================
+\section{Method}
+
+\subsection{Design and timing}
+
+The core is a round-per-cycle Ascon-AEAD128 initialisation: on \texttt{start}
+it loads the state and applies one round per clock cycle for 12 cycles. The
+state register runs freely, without a hold enable: an enable would be one net
+driving all 320 state flip-flops and would set the clock period instead of
+the round logic. The RTL is checked against a Python reference model, which
+reproduces all 1089 official Ascon-AEAD128 known-answer tests, on 2000
+vectors, comparing the state after every round and the control outputs,
+including runs aborted by a restart or reset. This testbench found one
+control bug (a false \texttt{done} when restarted in the cycle before
+completion), since fixed.
+
+Yosys~\cite{yosys} maps the core to the RVT library with ABC, with fanout
+capped at 16. The netlist has 3040 cells of 28 types (326 flip-flops,
+\SI{363.0}{\micro\meter\squared}) and passes gate-level simulation of the
+same testbench. OpenSTA~\cite{opensta} times it with 15\,ps setup and 10\,ps
+hold uncertainty, a 60\,ps input delay and a 25\,ps output delay with 2\,fF
+load. With every cell in one flavour, the minimum clock period ranges from
+455.0\,ps (all SRAM) through 353.7 (RVT) and 272.2 (LVT) to 233.3\,ps (all
+SLVT). Useful clock periods lie in this window: above it every cell can be
+SRAM, below it no assignment meets timing. We evaluate 260, 300 and 360\,ps.
+
+\subsection{Cell states and the key-dependent signal}
+
+A Vt flavour does not change logic values, so one gate-level evaluation gives
+every cell's state for every execution, whatever the assignment. A vectorised
+evaluator propagates the attack-point state through the netlist in
+topological order; it reproduces the reference model's state before and after
+round 1 for random keys and nonces, and no cell ever enters a state the
+library marks as impossible.
+
+For key $k$, column $j$ and nonce class $c\in\{0,\dots,3\}$ (the column's two
+nonce bits), let $S(k,j,c)$ be the mean total leakage over executions in that
+class. Since the column's output is a one-to-one function of $c$ for a fixed
+key, the exploitable signal of column $j$ is the variance of these means over
+$c$. The design's signal is
+\begin{equation}
+\mathit{var} = \frac{1}{|\mathcal{K}|}\sum_{k\in\mathcal{K}}\;\sum_{j=0}^{63}
+\operatorname{Var}_c S(k,j,c),
+\label{eq:var}
+\end{equation}
+the numerator of the per-column SNR, summed over columns and averaged over
+keys. Fixing the key matters: with random keys, leakage that depends on the
+key alone would count as signal, but to an attacker facing one key it is a
+constant offset.
+
+Part of (\ref{eq:var}) depends on the nonce alone, such as the leakage of the
+flip-flops holding the nonce, and looks the same under every key hypothesis.
+We therefore also report a second metric, \textit{key}: per column, the
+interaction term of a two-way decomposition of the mean leakage over key class
+and nonce class, which keeps only the part that depends on both. Both metrics
+are always reported; the optimiser uses \textit{var}. \todo{Confirm: optimise
+\textit{var}, report both.}
+
+$S$ is a sum over cells, and every cell's class-mean leakage in each of the
+four flavours is precomputed (8 keys $\times$ 4096 nonces; keys balanced so
+that every column sees every key class equally often). Moving cell $i$ from
+flavour $f$ to $f'$ changes $S$ by $\mu_{i,f'}-\mu_{i,f}$ for every key,
+column and class, so the new signal of any candidate swap is computed exactly
+in microseconds, without re-simulation.
+
+Class means from finite samples bias a variance upwards. Reported signals are
+therefore computed on a held-out data set (another seed) with an unbiased
+split-half estimator. The optimiser itself uses the plain estimator: the
+unbiased one is not bounded below, and an optimiser drives it to large
+negative values by fitting the sampling noise.
+
+\subsection{Greedy Vt assignment}
+
+The optimiser takes any cost with three operations: the change in cost for a
+proposed swap, committing a swap, and the total. All designs start with every
+cell in SRAM, the lowest-leakage flavour, and proceed in two phases.
+
+\emph{Close timing.} While setup is violated, every cell on a violating path
+is tried one flavour faster, alone, in a long-running OpenSTA process. Each
+trial is scored as the improvement in total negative slack per unit of added
+cost; swaps that reduce the cost rank first. The best 5\% are applied as a
+batch, and the loop repeats. When the remaining violation is a small fraction
+of a picosecond, OpenSTA reports a total negative slack of zero; the loop then
+scores by worst slack instead.
+
+\emph{Recover.} Batching overshoots, so every non-SRAM cell is then tried one
+flavour slower, largest cost saving first, and kept slower if setup and hold
+are still met. Passes repeat until none succeeds. The result is verified in a
+fresh OpenSTA process loaded only with the final assignment.
+
+The \emph{timing-driven baseline} uses total leakage as the cost (each cell's
+leakage averaged over its states). The \emph{security-driven} assignment uses
+the signal (\ref{eq:var}). A \emph{low-power} variant adds total leakage:
+$\mathit{cost} = \mathit{var}/\mathit{var}_\text{RVT} + w\cdot P_\text{leak}$,
+with the signal normalised to an all-RVT design, $P_\text{leak}$ in pW and
+$w=10^{-6}$ unless stated. A run takes 2--7 minutes.
+
+\subsection{LiCSPA reimplementation}
+
+LiCSPA~\cite{licspa} replaces each protected state bit with two LVT
+flip-flops: a random control bit selects which one captures, the other holds
+its value, and a multiplexer selects the output. We protect 24 randomly chosen
+state bits (7.5\% of the state register), with either minimum-size flip-flops
+or random sizes (ASAP7 offers x1--x3, the original used X2--X8), synthesise
+each configuration with the same recipe, pin the protected flip-flops to LVT,
+and assign all other cells with the timing-driven loop. The original does not
+say when the control bit changes; we hold it constant for a run (one random
+bit per state bit per encryption), so the multiplexer can use it directly.
+Eight configurations of each kind are generated per period, and the one with
+the lowest signal is attacked.
+
+\begin{table}[t]
+\caption{Held-out signal and total static leakage. Ratios are relative to
+the baseline at the same clock period.}
+\label{tab:signal}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+Clock & Design & Leak. (nW) & Leak. ratio & \textit{var} (pW$^2$) & Reduction\\
+\midrule
+\multirow{3}{*}{260\,ps}
+ & Baseline   & 1672 & 1.00 & \num{12743599} & --\\
+ & Security   & 3991 & 2.39 & \num{2113996}  & 6.0$\times$\\
+ & Low power  & 2257 & 1.35 & \num{1916820}  & 6.6$\times$\\
+\midrule
+\multirow{3}{*}{300\,ps}
+ & Baseline   & 514  & 1.00 & \num{2547900}  & --\\
+ & Security   & 2190 & 4.26 & \num{96641}    & 26.4$\times$\\
+ & Low power  & 726  & 1.41 & \num{97688}    & 26.1$\times$\\
+\midrule
+\multirow{3}{*}{360\,ps}
+ & Baseline   & 143  & 1.00 & \num{50094}    & --\\
+ & Security   & 581  & 4.05 & \num{20733}    & 2.4$\times$\\
+ & Low power  & 159  & 1.11 & \num{19260}    & 2.6$\times$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth,trim={0 0 0 22bp},clip]{figures/fig_signal_vs_power.pdf}
+\caption{Signal against total static leakage at 300\,ps for the security-driven
+assignment at four leakage weights $w$, the timing-driven baseline and the
+16 LiCSPA configurations.}
+\label{fig:pareto}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth,trim={0 0 0 24bp},clip]{figures/fig_success_curves.pdf}
+\caption{Per-column success rate of the template attack against the number of
+traces, 20 keys, no added noise. Chance is 0.25.}
+\label{fig:success}
+\end{figure*}
+
+\begin{table*}[t]
+\caption{Template attack, no added noise: traces for a given per-column
+success rate, with 90\% bootstrap interval over 20 keys and ratio to the
+baseline at the same period. $>$400k: not reached with 400\,000 traces.}
+\label{tab:attack}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Clock & Design & SNR & $N$ for 50\% & $N$ for 80\% & $N$ for 90\% & Success at 400k\\
+\midrule
+\multirow{4}{*}{260\,ps}
+ & Timing-driven baseline & 9.4e-3 & 341 [260, 341] & \num{3006} [\num{3006}, \num{3944}] & \num{15347} [\num{11696}, \num{26426}] & 0.932\\
+ & Security-driven & 1.4e-3 & \num{2291} [\num{1745}, \num{3006}] (6.7$\times$) & $>$400k ($>$133$\times$) & $>$400k ($>$26$\times$) & 0.779\\
+ & Security-driven, low power & 1.6e-3 & \num{1745} [\num{1745}, \num{2291}] (5.1$\times$) & $>$400k ($>$133$\times$) & $>$400k ($>$26$\times$) & 0.748\\
+ & LiCSPA & \multicolumn{5}{l}{no configuration met timing}\\
+\midrule
+\multirow{4}{*}{300\,ps}
+ & Timing-driven baseline & 1.0e-2 & 198 [151, 260] & \num{2291} [\num{1745}, \num{2291}] & \num{6792} [\num{5176}, \num{8913}] & 0.987\\
+ & Security-driven & 4.8e-4 & \num{3944} [\num{3006}, \num{3944}] (20$\times$) & \num{59710} [\num{34677}, \num{59710}] (26$\times$) & $>$400k ($>$59$\times$) & 0.867\\
+ & Security-driven, low power & 5.6e-4 & \num{3006} [\num{2291}, \num{3944}] (15$\times$) & \num{78352} [\num{59710}, \num{102814}] (34$\times$) & $>$400k ($>$59$\times$) & 0.836\\
+ & LiCSPA (best) & 8.2e-3 & 260 [260, 448] (1.3$\times$) & \num{2291} [\num{2291}, \num{3006}] (1.0$\times$) & \num{5176} [\num{5176}, \num{6792}] (0.8$\times$) & 0.971\\
+\midrule
+\multirow{4}{*}{360\,ps}
+ & Timing-driven baseline & 7.7e-3 & 198 [151, 260] & \num{1745} [\num{1330}, \num{2291}] & \num{8913} [\num{5176}, \num{11696}] & 0.942\\
+ & Security-driven & 2.6e-3 & 448 [341, 448] (2.3$\times$) & \num{5176} [\num{5176}, \num{6792}] (3.0$\times$) & \num{45503} [\num{34677}, \num{304830}] (5.1$\times$) & 0.914\\
+ & Security-driven, low power & 3.0e-3 & 448 [341, 588] (2.3$\times$) & \num{5176} [\num{5176}, \num{6792}] (3.0$\times$) & \num{59710} [\num{34677}, $>$400k] (6.7$\times$) & 0.911\\
+ & LiCSPA (best) & 1.9e-3 & \num{1745} [772, \num{2291}] (8.8$\times$) & \num{26426} [\num{26426}, \num{34677}] (15$\times$) & $>$400k ($>$45$\times$) & 0.887\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+%======================================================================
+\section{Evaluation Setup}
+
+For each design, we simulate 20 random keys $\times$ 400\,000 random nonces;
+all designs see identical keys and nonces. Traces are noise-free unless
+stated; noise, where added, is Gaussian. Per column, the attacker ranks the
+four hypotheses for its two key bits.
+
+\emph{Correlation power analysis (CPA)}~\cite{brier2004} correlates the traces
+with the Hamming weight of the predicted S-box output.
+
+\emph{Template attack}~\cite{chari2002}. On the profiling device (8 keys
+$\times$ 131\,072 nonces, its own seed), the attacker estimates the mean
+leakage $m_j(h,c)$ for every key class $h$ and nonce class $c$ of every
+column. A hypothesis $h$ is scored by $\sum_c n_c\,(\bar t_c - m_j(h,c))^2$,
+where $\bar t_c$ is the mean of the $n_c$ attack traces in class $c$, both
+sides centred to remove a constant offset between devices. For a univariate
+Gaussian template with pooled noise variance $\sigma^2$, the log-likelihood
+of the traces is $-\sum_i (t_i-m_j(h,c_i))^2/2\sigma^2$, which differs from
+this score only by a term independent of $h$, so the two rank hypotheses
+identically.
+
+We report the per-column success rate (the fraction of the 64 two-bit guesses
+that are correct, averaged over keys), the traces $N$ needed for 50, 80 and
+90\% per-column success with a 90\% bootstrap interval over the 20 keys, and
+the per-column SNR. $N$ is read from a 40-point logarithmic grid between 10
+and 400\,000 traces (about 31\% per step).
+
+%======================================================================
+\section{Results}
+
+\subsection{Signal and power}
+
+
+Table~\ref{tab:signal} shows the signal and total leakage of each design. All
+meet setup and hold timing (hold slack at least 42.8\,ps). Optimising for the
+signal reduces it at every period, most at 300\,ps ($26\times$). The gain
+depends on the freedom timing leaves. At 360\,ps most cells are SRAM in any
+valid assignment (2402 of 3040 in the baseline), and the security-driven
+design is close to the all-SRAM floor of \num{18957}\,pW$^2$. At 260\,ps so
+many cells must be fast that the choice is again constrained. The middle of
+the window leaves the most room. The \textit{key} metric falls similarly
+($20\times$ at 300\,ps).
+
+With the signal as its only cost, the optimiser reaches its goal partly with
+fast cells whose key-dependent leakage is small or cancels (336 SLVT cells
+against 21 in the baseline at 300\,ps), and total leakage rises
+$2.4$--$4.3\times$. A small leakage term removes most of this cost: with
+$w=10^{-6}$ the signal reduction is unchanged ($26.1\times$ against
+$26.4\times$ at 300\,ps) while leakage is $1.11$--$1.41\times$ the
+baseline's. Fig.~\ref{fig:pareto} shows the trade-off at 300\,ps: the curve
+has a sharp knee at $w=10^{-6}$, and even $w=10^{-4}$, at 2\% more leakage
+than the baseline, cuts the signal $2.9\times$.
+
+
+\subsection{Key recovery}
+
+
+Fig.~\ref{fig:success} and Table~\ref{tab:attack} give the template attack
+results. At 300\,ps the security-driven assignments raise the traces needed
+$15$--$34\times$ at 50\% and 80\% per-column success, and beyond the 400\,000
+available at 90\% (more than $59\times$). Comparing the most favourable end of
+the baseline's interval with the least favourable end of the security
+design's, the factor at 50\% stays above $11\times$ ($8.8\times$ for the
+low-power design). At 260\,ps the attack does not reach 80\% against either
+security-driven design within 400\,000 traces, whereas the baseline needs
+about 3000. At 360\,ps the gain is $2.3\times$ at 50\%, $3.0\times$ at 80\%
+and $5$--$7\times$ at 90\%, consistent with the small signal reduction there.
+
+Three independent measures agree at 300\,ps: the signal falls $26\times$, the
+per-column SNR $22\times$ ($18\times$ for the low-power design), and the
+traces for 50--80\% success rise $15$--$34\times$. The low-power designs are
+statistically indistinguishable from the signal-only ones: their intervals
+overlap at every period and success level.
+
+\emph{Measurement noise.} At 300\,ps, Gaussian noise of $\sigma=500$\,pW
+changes almost nothing, and $\sigma=2000$\,pW roughly doubles the traces for
+every design without changing the ratios (baseline 448 and 3944 at 50\% and
+80\%; security-driven 8913 and \num{102814}, still $20\times$ and $26\times$).
+The leakage of the 63 columns not under attack already varies by about 2\,nW
+between traces and acts as noise of that size.
+
+\emph{CPA.} With the Hamming-weight model, per-column success after 400\,000
+traces at 300\,ps is only 0.39 for the baseline and 0.27 for the
+security-driven design, against 0.25 for guessing: the static leakage of
+these cells does not follow the Hamming weight of the S-box output. Neither
+design is broken by CPA within 400\,000 traces, so the comparison rests on
+the template attack, the stronger and more realistic adversary for static
+power.
+
+\subsection{LiCSPA}
+
+At 260\,ps none of the 16 LiCSPA configurations met timing (worst slack
+$-2.2$ to $-29.9$\,ps): the output multiplexer lies on the critical path,
+and the pinned LVT flip-flops are slower than the SLVT cells the plain design
+can use there. At 300\,ps all configurations met timing at $+4.6$--$8.2\%$
+area, but every one has a larger signal than the baseline (best $1.4\times$,
+mean $3.6$--$4.5\times$; Fig.~\ref{fig:pareto}), and the best gives no
+protection ($1.0$--$1.3\times$). To close timing around the multiplexers the
+optimiser needs 460--682 LVT cells instead of the baseline's 359, and these
+leak more key-dependent signal than the randomised flip-flops hide. At equal
+power (721 against \SI{726}{\nano\watt}), our low-power design reduces the
+signal $26\times$ at no area cost; LiCSPA increases it $1.4\times$ at
+$+8\%$ area.
+
+At 360\,ps the extra fast cells are no longer needed and LiCSPA becomes
+effective: $8.8\times$ at 50\% and $15\times$ at 80\%, better than our
+assignments at this period, at $+7.8\%$ area and $2.0\times$ the baseline's
+leakage. Its \textit{var} is still $2.1\times$ the baseline's, but its SNR is
+$4.1\times$ lower. LiCSPA works mainly by adding noise: the idle flip-flop of
+each pair holds a value unrelated to the current data, and the random
+selection makes each protected bit's leakage vary between executions. Our
+signal counts only how the mean leakage changes with the data, so it cannot
+capture this effect.
+
+The injected noise comes from 48 LVT flip-flops in random states and is
+roughly fixed, whereas the background it must hide depends on how fast the
+rest of the design is. Dividing the signal ratio by the SNR ratio, LiCSPA's
+noise relative to the baseline's is about $1.8\times$ at 300\,ps but
+$8.6\times$ at 360\,ps, where the rest of the core is mostly SRAM and leaks
+only 143\,nW in total. The same randomisation therefore dominates only when
+the rest of the core leaks little. At 360\,ps our method is also near its limit:
+the baseline's signal is within $2.6\times$ of the all-SRAM floor, while
+LiCSPA acts on the noise, which has no such floor.
+
+%======================================================================
+\section{Discussion and Limitations}
+
+\emph{Full-key recovery.} The proposal targeted traces for 90\% full-key
+recovery. No design reaches it within 400\,000 traces, not even the baseline
+(4 of 20 keys at 300\,ps; none for the security-driven designs), so the
+ratio is undefined. Full-key success requires every column to be right: with
+per-column success $p$ it is about $p^{64}$, and 90\% needs $p\approx0.998$.
+Per-column success saturates below one because the linear layer mixes three
+columns: cells after it leak according to neighbouring columns' key bits,
+which a per-column profile averages over. An attacker left with one or two
+uncertain columns can enumerate them (16 candidates for two columns), so the
+per-column figures understate a real attack but compare designs fairly. We
+therefore state our result per column. \todo{Agree the claim wording.}
+
+\emph{Simulated traces.} Leakage comes from the library's per-state tables at
+one corner, without process or temperature variation, wires or package
+effects. Absolute trace counts would differ on silicon; comparisons between
+designs, which share every modelling assumption, are the meaningful result.
+
+\emph{Signal versus noise.} Our cost reduces the signal; LiCSPA masks it with
+noise. At 360\,ps, where the signal has little room to fall, the noise-based
+defence wins. An SNR-based cost, or LiCSPA's flip-flop pairs combined with a
+security-driven assignment of the other cells, could capture both.
+
+\emph{Scope.} The optimisation is greedy; one attack point and the typical
+corner were evaluated; 20 keys per design resolve trace counts to one grid
+step. We did not perform TVLA, which the proposal listed, or a joint
+multi-column attack, which would measure full-key recovery directly.
+\todo{TVLA: drop or keep as future work.}
+
+%======================================================================
+\section{Conclusion}
+
+Choosing the Vt flavour of every cell for security instead of power alone,
+under the same clock period and with no extra area, reduces the key-dependent
+static leakage of an Ascon-AEAD128 core in ASAP7 by $2.6$--$26\times$. Against
+a profiled template attacker this raises the traces for 50\% per-column key
+recovery $2.3$--$15\times$ and for 80\% by $3\times$ to more than $133\times$,
+at $11$--$41\%$ more static power. The gain is largest in the middle of the
+timing window, where timing leaves the most freedom. A flip-flop-based
+countermeasure, LiCSPA, can fail timing or even increase the signal at tight
+clock periods, but outperforms Vt assignment at relaxed ones, which suggests
+combining the two.
+
+\section*{Contributions and AI Use}
+
+A.\,P.\,John: Ascon RTL and verification flow, synthesis and timing, the
+greedy Vt optimiser. A.\,Kumar: reference model review, netlist evaluator,
+signal scoring and security cost, LiCSPA, traces and attacks, figures. Code,
+netlists and results are at \url{https://github.com/ankushpjohn/crypto-vt-sca}.
+Claude (Anthropic) was used to assist with code, analysis and drafting; all
+content was verified by the authors. \todo{Check against the course's AI
+statement rules; confirm the split of work; confirm the repository may be
+linked.}
+
+\begin{thebibliography}{00}
+\bibitem{moradi2014} A.~Moradi, ``Side-channel leakage through static
+power---Should we care about in practice?'' in \emph{Cryptographic Hardware
+and Embedded Systems (CHES)}, 2014. Cryptology ePrint Archive 2014/025.
+\bibitem{moos2017} T.~Moos, A.~Moradi, and B.~Richter, ``Static power
+side-channel analysis of a threshold implementation prototype chip,'' in
+\emph{Design, Automation and Test in Europe (DATE)}, 2017. Cryptology ePrint
+Archive 2016/1135.
+\bibitem{bhandari2024} J.~Bhandari, L.~Mankali, M.~Nabeel, O.~Sinanoglu,
+R.~Karri, and J.~Knechtel, ``Beware your standard cells! On their role in
+static power side-channel attacks,'' \emph{IEEE Trans. Comput.-Aided Design
+Integr. Circuits Syst.}, vol.~43, no.~12, pp.~4439--4452, Dec. 2024.
+\bibitem{licspa} J.~Bhandari, M.~Nabeel, L.~Mankali, O.~Sinanoglu,
+R.~Karri, and J.~Knechtel, ``LiCSPA: Lightweight countermeasure against
+static power side-channel attacks,'' in \emph{Proc. IEEE Int. Symp. Circuits
+Syst. (ISCAS)}, London, UK, 2025, pp.~1--5.
+\bibitem{ascent} J.~Bhandari, A.~B.~Chowdhury, M.~Nabeel, O.~Sinanoglu,
+S.~Garg, R.~Karri, and J.~Knechtel, ``ASCENT: Amplifying power side-channel
+resilience via learning \& Monte-Carlo tree search,'' in \emph{Proc.
+IEEE/ACM Int. Conf. Computer-Aided Design (ICCAD)}, 2024. arXiv:2406.19549.
+\bibitem{sp800232} National Institute of Standards and Technology,
+``Ascon-based lightweight cryptography standards for constrained devices,''
+NIST SP 800-232, 2025.
+\bibitem{ascon} C.~Dobraunig, M.~Eichlseder, F.~Mendel, and M.~Schl\"affer,
+``Ascon v1.2: Lightweight authenticated encryption and hashing,''
+\emph{J. Cryptology}, vol.~34, no.~3, 2021.
+\bibitem{asap7} L.~T.~Clark \emph{et al.}, ``ASAP7: A 7-nm finFET predictive
+process design kit,'' \emph{Microelectronics J.}, vol.~53, pp.~105--115, 2016.
+\bibitem{standaert2009} F.-X.~Standaert, T.~G.~Malkin, and M.~Yung, ``A
+unified framework for the analysis of side-channel key recovery attacks,'' in
+\emph{EUROCRYPT}, 2009, pp.~443--461.
+\bibitem{mangard2004} S.~Mangard, ``Hardware countermeasures against DPA---A
+statistical analysis of their effectiveness,'' in \emph{CT-RSA}, 2004,
+pp.~222--235.
+\bibitem{brier2004} E.~Brier, C.~Clavier, and F.~Olivier, ``Correlation power
+analysis with a leakage model,'' in \emph{CHES}, 2004, pp.~16--29.
+\bibitem{chari2002} S.~Chari, J.~R.~Rao, and P.~Rohatgi, ``Template
+attacks,'' in \emph{CHES}, 2002, pp.~13--28.
+\bibitem{yosys} C.~Wolf, ``Yosys open synthesis suite,''
+\url{https://yosyshq.net/yosys/}.
+\bibitem{opensta} J.~Cherry, ``OpenSTA: Parallax static timing analyzer,''
+\url{https://github.com/The-OpenROAD-Project/OpenSTA}.
+\end{thebibliography}
+
+\end{document}
