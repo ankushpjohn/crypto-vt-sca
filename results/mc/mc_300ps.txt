@@ -1,0 +1,48 @@
+20 keys x 400000 traces, 4 designs; profiling 512 keys x 32768 nonces
+  profiling key 32/512 (254 s)
+  profiling key 64/512 (424 s)
+  profiling key 96/512 (589 s)
+  profiling key 128/512 (748 s)
+  profiling key 160/512 (906 s)
+  profiling key 192/512 (1065 s)
+  profiling key 224/512 (1280 s)
+  profiling key 256/512 (1463 s)
+  profiling key 288/512 (1788 s)
+  profiling key 320/512 (1952 s)
+  profiling key 352/512 (2112 s)
+  profiling key 384/512 (2350 s)
+  profiling key 416/512 (2672 s)
+  profiling key 448/512 (2862 s)
+  profiling key 480/512 (3053 s)
+  profiling key 512/512 (3251 s)
+  warning: 512 of 1310720 template entries have no data; they score as 0
+  template entries: min 0, median 4070 executions
+  hypotheses without a complete template row: 8 of 20480
+
+noise 0 pW
+  design                          col SR triple SR  key SR     N@0.5     N@0.8     N@0.9
+  leakage_300ps                    0.998     0.938   0.900       198      1013      3006
+                                 90% CI over keys: N@0.5 [151, 198]  N@0.8 [1013, 1330]  N@0.9 [2291, 3006]
+  security_var_300ps_lw1e-6        0.993     0.660   0.650       448      2291      6792
+                                 90% CI over keys: N@0.5 [448, 588]  N@0.8 [2291, 3006]  N@0.9 [6792, 6792]
+  security_whole_300ps             1.000     0.870   1.000       198      1745      5176
+                                 90% CI over keys: N@0.5 [151, 260]  N@0.8 [1330, 1745]  N@0.9 [3944, 5176]
+  security_whole_300ps_lw1e-6      0.980     0.885   0.300       198      2291      5176
+                                 90% CI over keys: N@0.5 [115, 260]  N@0.8 [1745, 2291]  N@0.9 [5176, 6792]
+
+noise 2000 pW
+  design                          col SR triple SR  key SR     N@0.5     N@0.8     N@0.9
+  leakage_300ps                    0.996     0.934   0.800       341      2291      5176
+                                 90% CI over keys: N@0.5 [341, 448]  N@0.8 [2291, 2291]  N@0.9 [5176, 6792]
+  security_var_300ps_lw1e-6        0.991     0.641   0.550      1013      6792     15347
+                                 90% CI over keys: N@0.5 [772, 1330]  N@0.8 [5176, 6792]  N@0.9 [11696, 15347]
+  security_whole_300ps             1.000     0.853   1.000       588      6792     15347
+                                 90% CI over keys: N@0.5 [448, 588]  N@0.8 [5176, 6792]  N@0.9 [11696, 15347]
+  security_whole_300ps_lw1e-6      0.981     0.873   0.300       588      6792     15347
+                                 90% CI over keys: N@0.5 [448, 772]  N@0.8 [5176, 8913]  N@0.9 [15347, 20139]
+
+wrote results/mc/mc_300ps.json (4744 s)
+
+real	79m4.463s
+user	0m0.046s
+sys	0m0.000s

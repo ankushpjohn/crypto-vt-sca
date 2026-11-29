@@ -1,0 +1,21 @@
+4 keys x 2048 nonces, seed 5: quiet at 2, active at 3 376, active at 2 2500, quiet at both 164
+leakage_300ps
+   quiet at 2, active at 3  SRAM  181  RVT   71  LVT  113  SLVT   11
+   active at 2              SRAM 1101  RVT 1146  LVT  243  SLVT   10
+   quiet at both            SRAM  154  RVT    7  LVT    3  SLVT    0
+security_var_300ps
+   quiet at 2, active at 3  SRAM  100  RVT   19  LVT   13  SLVT  244
+   active at 2              SRAM 1068  RVT 1144  LVT  200  SLVT   88
+   quiet at both            SRAM  121  RVT   36  LVT    3  SLVT    4
+security_var_300ps_lw1e-6
+   quiet at 2, active at 3  SRAM  178  RVT   60  LVT  100  SLVT   38
+   active at 2              SRAM 1038  RVT 1219  LVT  209  SLVT   34
+   quiet at both            SRAM  157  RVT    3  LVT    4  SLVT    0
+security_whole_300ps
+   quiet at 2, active at 3  SRAM   91  RVT   19  LVT   15  SLVT  251
+   active at 2              SRAM 1088  RVT 1149  LVT  176  SLVT   87
+   quiet at both            SRAM  153  RVT    6  LVT    1  SLVT    4
+security_whole_300ps_lw1e-6
+   quiet at 2, active at 3  SRAM  176  RVT   57  LVT   74  SLVT   69
+   active at 2              SRAM 1046  RVT 1209  LVT  186  SLVT   59
+   quiet at both            SRAM  157  RVT    3  LVT    4  SLVT    0

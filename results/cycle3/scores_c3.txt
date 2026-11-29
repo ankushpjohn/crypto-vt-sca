@@ -1,0 +1,14 @@
+signal data: 8 keys x 4096 nonces, seed 7, {'clk_level': 0, 'inputs': 'hold', 'point': 'secondary'}, smallest class half 436, 9.0 s
+
+assignment                     leak nW    var pW2    key pW2  nonce pW2  var/RVT  key/RVT
+all SRAM                          89.1      684.8     145.39      146.1    0.080    0.785
+all RVT                          393.5     8518.8     185.16     7366.8    1.000    1.000
+all LVT                         3833.9  1299740.6  -46512.65  1317960.0  152.573 -251.207
+all SLVT                       38877.6 129390092.2 -4566352.88 132855062.4 15188.700 -24662.081
+leakage_300ps                    512.7    57858.1   33389.19     5914.5    6.792  180.329
+security_var_300ps              2194.4  8390272.8 3450169.17  1619173.7  984.908 18633.766
+security_var_300ps_lw1e-6        726.4   547296.5  242487.99    37514.5   64.245 1309.636
+security_whole_300ps            1994.7  8139498.2 2930144.47  1570315.7  955.470 15825.203
+security_whole_300ps_lw1e-6      741.7  1148627.3  366154.06   204056.0  134.834 1977.535
+
+var = handoff metric; key = key-and-nonce interaction only; nonce = nonce-only part.

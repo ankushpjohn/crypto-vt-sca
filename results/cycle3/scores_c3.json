@@ -1,0 +1,93 @@
+{
+ "settings": {
+  "assignments": [
+   "results/vt/leakage_300ps.json",
+   "results/vt/security_var_300ps.json",
+   "results/vt/security_var_300ps_lw1e-6.json",
+   "results/vt/security_whole_300ps.json",
+   "results/vt/security_whole_300ps_lw1e-6.json"
+  ],
+  "groups": 2,
+  "nonces": 4096,
+  "seed": 7,
+  "clk": 0,
+  "inputs": "hold",
+  "point": "secondary",
+  "netlist": "build/ascon_core.v",
+  "json": "results/cycle3/scores_c3.json"
+ },
+ "scores": {
+  "all SRAM": {
+   "var": 684.778475612746,
+   "key": 145.38616842031496,
+   "nonce": 146.11548657764328,
+   "var_plain": 3062.1168278189034,
+   "key_plain": 1096.9056042882346,
+   "leak_nw": 89.12821921793831
+  },
+  "all RVT": {
+   "var": 8518.839186805642,
+   "key": 185.15683895694582,
+   "nonce": 7366.798360371649,
+   "var_plain": 31689.04165131547,
+   "key_plain": 9279.086456409726,
+   "leak_nw": 393.46746907742045
+  },
+  "all LVT": {
+   "var": 1299740.6256582914,
+   "key": -46512.65323180597,
+   "nonce": 1317960.0394170983,
+   "var_plain": 3830511.332063378,
+   "key_plain": 950459.2703744054,
+   "leak_nw": 3833.8789582270906
+  },
+  "all SLVT": {
+   "var": 129390092.19920102,
+   "key": -4566352.8789270995,
+   "nonce": 132855062.37436181,
+   "var_plain": 390953163.85729736,
+   "key_plain": 98170084.6015727,
+   "leak_nw": 38877.647426976684
+  },
+  "leakage_300ps": {
+   "var": 57858.0882993179,
+   "key": 33389.19365595801,
+   "nonce": 5914.504164886495,
+   "var_plain": 304507.50880381523,
+   "key_plain": 124955.73706411084,
+   "leak_nw": 512.700934851658
+  },
+  "security_var_300ps": {
+   "var": 8390272.813045412,
+   "key": 3450169.1726915934,
+   "nonce": 1619173.6656228404,
+   "var_plain": 15254260.320907854,
+   "key_plain": 6048096.177330757,
+   "leak_nw": 2194.3659206271072
+  },
+  "security_var_300ps_lw1e-6": {
+   "var": 547296.4909853023,
+   "key": 242487.98842154993,
+   "nonce": 37514.50994956591,
+   "var_plain": 1231436.7062052567,
+   "key_plain": 496917.7842125227,
+   "leak_nw": 726.3585347795563
+  },
+  "security_whole_300ps": {
+   "var": 8139498.226533559,
+   "key": 2930144.47116025,
+   "nonce": 1570315.6808041392,
+   "var_plain": 14596476.848519504,
+   "key_plain": 5602313.4250671435,
+   "leak_nw": 1994.6683257016375
+  },
+  "security_whole_300ps_lw1e-6": {
+   "var": 1148627.3448087613,
+   "key": 366154.0576450286,
+   "nonce": 204056.00721673074,
+   "var_plain": 2378486.8762321146,
+   "key_plain": 804973.6974759739,
+   "leak_nw": 741.6597774551029
+  }
+ }
+}

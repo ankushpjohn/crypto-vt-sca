@@ -3,8 +3,10 @@
 The per-column signal in eval/scoring.py sees only leakage that can be
 predicted from one S-box column's nonce bits. The linear layer combines three
 columns, so a cost built on single columns can be lowered by moving leakage
-into cells that depend on several columns at once; TVLA shows the
-security-driven designs did exactly that.
+into cells that depend on several columns at once. The security-driven
+designs did exactly that: the per-column share of their trace variance is
+3-4% (baseline 63-68%), and their total data-dependent variance is only about
+1.2x below the baseline's (docs/HANDOFF2AYUSH.md, 11.3).
 
 This cost is the variance of the total static power over random nonces, with
 the key fixed, averaged over keys:
