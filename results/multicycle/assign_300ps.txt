@@ -1,0 +1,172 @@
+Mon Nov 30 03:17:02 IST 2026
+=== w = 0 ===
+whole-trace data: cycle 2, 8 keys x 4096 nonces, seed 1, 1.7 s
+whole-trace data: cycle 3, 8 keys x 4096 nonces, seed 1, 2.6 s
+ascon_core: period 300.0 ps, cost 'security-whole-cycles-2+3', all-SRAM whole-trace variance cycle 2: 47355  cycle 3: 54402 pW^2 (scale 489630)
+  close: wns  -154.95  tns    -27306.2  candidates  2741  accepted  113
+  close: wns  -154.95  tns    -26091.2  candidates  2688  accepted   94
+  close: wns  -139.56  tns    -23609.5  candidates  2670  accepted   94
+  close: wns  -131.77  tns    -21322.3  candidates  2670  accepted   94
+  close: wns  -122.03  tns    -20074.0  candidates  2666  accepted   94
+  close: wns  -122.03  tns    -18920.8  candidates  2657  accepted   94
+  close: wns  -118.10  tns    -18249.8  candidates  2649  accepted   94
+  close: wns  -118.10  tns    -17556.3  candidates  2644  accepted   94
+  close: wns  -106.56  tns    -16248.1  candidates  2622  accepted  110
+  close: wns  -103.18  tns    -15322.9  candidates  2607  accepted  107
+  close: wns   -94.36  tns    -14096.5  candidates  2590  accepted  109
+  close: wns   -92.73  tns    -13058.9  candidates  2567  accepted   95
+  close: wns   -88.92  tns    -11886.0  candidates  2510  accepted   98
+  close: wns   -83.14  tns    -10905.9  candidates  2471  accepted   94
+  close: wns   -79.22  tns     -9939.0  candidates  2415  accepted   89
+  close: wns   -76.44  tns     -9065.3  candidates  2371  accepted   79
+  close: wns   -74.83  tns     -8313.7  candidates  2318  accepted   81
+  close: wns   -74.35  tns     -7487.3  candidates  2284  accepted   80
+  close: wns   -63.25  tns     -6687.3  candidates  2251  accepted   75
+  close: wns   -58.33  tns     -5939.1  candidates  2230  accepted   80
+  close: wns   -57.36  tns     -5261.1  candidates  2177  accepted   71
+  close: wns   -57.36  tns     -4634.8  candidates  2136  accepted   72
+  close: wns   -57.36  tns     -4060.5  candidates  2065  accepted   83
+  close: wns   -56.45  tns     -3501.9  candidates  1964  accepted   66
+  close: wns   -56.45  tns     -2943.8  candidates  1921  accepted   59
+  close: wns   -55.14  tns     -2485.2  candidates  1872  accepted   63
+  close: wns   -44.20  tns     -2104.5  candidates  1810  accepted   76
+  close: wns   -34.49  tns     -1851.8  candidates  1689  accepted   51
+  close: wns   -34.49  tns     -1737.4  candidates  1601  accepted   53
+  close: wns   -34.49  tns     -1499.7  candidates  1542  accepted   43
+  close: wns   -34.49  tns     -1407.5  candidates  1465  accepted   52
+  close: wns   -32.78  tns     -1248.9  candidates  1345  accepted   56
+  close: wns   -30.88  tns     -1076.2  candidates  1156  accepted   51
+  close: wns   -26.14  tns      -743.9  candidates   981  accepted   42
+  close: wns   -26.14  tns      -607.9  candidates   905  accepted   37
+  close: wns   -24.19  tns      -482.4  candidates   823  accepted   25
+  close: wns   -24.55  tns      -405.5  candidates   787  accepted   23
+  close: wns   -24.55  tns      -347.5  candidates   739  accepted   22
+  close: wns   -12.92  tns      -218.0  candidates   640  accepted   18
+  close: wns   -12.92  tns      -140.0  candidates   571  accepted   14
+  close: wns    -7.91  tns       -83.7  candidates   510  accepted   11
+  close: wns    -5.24  tns       -45.8  candidates   472  accepted    8
+  close: wns    -4.53  tns       -31.1  candidates   430  accepted    6
+  close: wns    -4.18  tns       -16.5  candidates   409  accepted    5
+  close: wns    -1.48  tns        -9.0  candidates   386  accepted    3
+  close: wns    -1.48  tns        -7.0  candidates   377  accepted    3
+  close: wns    -0.81  tns        -4.5  candidates   363  accepted    2
+  close: wns    -0.34  tns        -3.2  candidates   354  accepted    1
+  close: wns    -0.31  tns        -2.5  candidates   347  accepted    1
+  close: wns    -0.06  tns        -2.2  candidates   343  accepted    1
+  close: wns    -0.06  tns        -2.2  candidates   339  accepted    1
+  timing closed after 2887 swaps: cycle 2: 2311332  cycle 3: 3496712 pW^2
+  recover pass 1: tried 1403, kept 443
+  recover pass 2: tried 1149, kept 75
+  recover pass 3: tried 1109, kept 15
+  recover pass 4: tried 1098, kept 2
+whole-trace data: cycle 2, 8 keys x 4096 nonces, seed 7, 1.6 s
+signal data: 8 keys x 4096 nonces, seed 7, {'clk_level': 0, 'inputs': 'hold', 'point': 'primary'}, smallest class half 436, 157.0 s
+whole-trace data: cycle 3, 8 keys x 4096 nonces, seed 7, 2.5 s
+signal data: 8 keys x 4096 nonces, seed 7, {'clk_level': 0, 'inputs': 'hold', 'point': 'secondary'}, smallest class half 436, 159.9 s
+  flavours: SRAM 1286  RVT 1338  LVT 234  SLVT 182
+  verified: wns 0.03  hold 36.83 -> timing met
+  held-out / training whole-trace variance: cycle 2: 1.06  cycle 3: 1.03
+
+  held-out (seed 7):
+  design                           cycle  leak nW   whole pW2    var pW2    key pW2
+  security_whole_c23_300ps             2    997.4     1947957    1041648     661731
+  security_whole_c23_300ps             3   1000.5     2752217      39290      14534
+  leakage_300ps                        2    513.8     3736748    2547900    1211149
+  leakage_300ps                        3    512.7     5358527      57858      33389
+  security_var_300ps                   2   2190.3     3203814      96641      60112
+  security_var_300ps                   3   2194.4   156869339    8390273    3450169
+  security_var_300ps_lw1e-6            2    726.3     3061048      97688      64898
+  security_var_300ps_lw1e-6            3    726.4    14458337     547296     242488
+  security_whole_300ps                 2   1991.7     1846624    1008279     642916
+  security_whole_300ps                 3   1994.7   143148840    8139498    2930144
+  security_whole_300ps_lw1e-6          2    741.9     1658866    1096286     729725
+  security_whole_300ps_lw1e-6          3    741.7    26808691    1148627     366154
+  wrote results/vt/security_whole_c23_300ps.json (546.9 s)
+elapsed 9:07.34, max RSS 512108 kB
+exit 0
+=== w = 1e-6 ===
+whole-trace data: cycle 2, 8 keys x 4096 nonces, seed 1, 1.7 s
+whole-trace data: cycle 3, 8 keys x 4096 nonces, seed 1, 2.6 s
+ascon_core: period 300.0 ps, cost 'security-whole-cycles-2+3+1e-06leak', all-SRAM whole-trace variance cycle 2: 47355  cycle 3: 54402 pW^2 (scale 489630)
+  close: wns  -154.95  tns    -27306.2  candidates  2741  accepted  113
+  close: wns  -139.56  tns    -24673.3  candidates  2724  accepted   94
+  close: wns  -139.56  tns    -22434.6  candidates  2722  accepted   93
+  close: wns  -129.50  tns    -20396.3  candidates  2722  accepted   95
+  close: wns  -118.88  tns    -18820.6  candidates  2721  accepted  105
+  close: wns  -113.28  tns    -17693.3  candidates  2718  accepted  110
+  close: wns  -106.56  tns    -16728.5  candidates  2718  accepted  110
+  close: wns  -103.18  tns    -15750.0  candidates  2714  accepted  107
+  close: wns   -99.61  tns    -14217.6  candidates  2675  accepted  100
+  close: wns   -99.61  tns    -13105.2  candidates  2617  accepted  105
+  close: wns   -95.72  tns    -12128.4  candidates  2533  accepted  103
+  close: wns   -87.58  tns    -11039.0  candidates  2500  accepted   87
+  close: wns   -87.58  tns    -10067.1  candidates  2449  accepted   82
+  close: wns   -79.16  tns     -9145.6  candidates  2425  accepted   80
+  close: wns   -76.91  tns     -8349.7  candidates  2399  accepted   81
+  close: wns   -65.32  tns     -7601.2  candidates  2382  accepted   83
+  close: wns   -65.32  tns     -6855.2  candidates  2340  accepted   78
+  close: wns   -63.60  tns     -6115.4  candidates  2331  accepted   82
+  close: wns   -64.69  tns     -5444.6  candidates  2296  accepted   92
+  close: wns   -47.92  tns     -4696.1  candidates  2255  accepted   71
+  close: wns   -47.71  tns     -4005.3  candidates  2203  accepted   84
+  close: wns   -47.71  tns     -3458.8  candidates  2105  accepted   86
+  close: wns   -47.72  tns     -2883.9  candidates  2037  accepted   76
+  close: wns   -42.19  tns     -2419.2  candidates  1938  accepted   82
+  close: wns   -35.32  tns     -2041.3  candidates  1815  accepted   60
+  close: wns   -35.32  tns     -1838.9  candidates  1701  accepted   48
+  close: wns   -35.32  tns     -1629.4  candidates  1636  accepted   46
+  close: wns   -32.37  tns     -1452.5  candidates  1572  accepted   63
+  close: wns   -32.37  tns     -1351.2  candidates  1432  accepted   48
+  close: wns   -30.46  tns     -1213.9  candidates  1241  accepted   49
+  close: wns   -26.08  tns      -885.7  candidates  1084  accepted   35
+  close: wns   -26.08  tns      -783.8  candidates  1048  accepted   36
+  close: wns   -26.08  tns      -553.9  candidates   987  accepted   32
+  close: wns   -26.08  tns      -434.3  candidates   894  accepted   27
+  close: wns   -26.08  tns      -363.8  candidates   842  accepted   25
+  close: wns   -26.08  tns      -304.8  candidates   750  accepted   21
+  close: wns   -24.13  tns      -226.0  candidates   676  accepted   19
+  close: wns   -15.34  tns      -158.7  candidates   618  accepted   17
+  close: wns    -7.68  tns      -120.4  candidates   572  accepted   16
+  close: wns    -7.21  tns       -71.7  candidates   499  accepted   12
+  close: wns    -5.68  tns       -40.4  candidates   456  accepted   10
+  close: wns    -4.19  tns       -23.9  candidates   409  accepted    8
+  close: wns    -1.84  tns       -13.0  candidates   360  accepted    6
+  close: wns    -1.49  tns        -7.7  candidates   340  accepted    4
+  close: wns    -1.29  tns        -5.4  candidates   328  accepted    4
+  close: wns    -0.81  tns        -3.3  candidates   282  accepted    2
+  close: wns    -0.36  tns        -2.1  candidates   275  accepted    2
+  close: wns    -0.36  tns        -1.9  candidates   263  accepted    1
+  close: wns    -0.36  tns        -1.8  candidates   259  accepted    1
+  close: wns    -0.33  tns        -1.5  candidates   254  accepted    1
+  close: wns    -0.05  tns        -1.2  candidates   248  accepted    1
+  close: wns    -0.05  tns        -1.1  candidates   242  accepted    1
+  timing closed after 2794 swaps: cycle 2: 2587119  cycle 3: 3733485 pW^2
+  recover pass 1: tried 1496, kept 472
+  recover pass 2: tried 1252, kept 88
+  recover pass 3: tried 1192, kept 9
+  recover pass 4: tried 1183, kept 0
+whole-trace data: cycle 2, 8 keys x 4096 nonces, seed 7, 1.6 s
+signal data: 8 keys x 4096 nonces, seed 7, {'clk_level': 0, 'inputs': 'hold', 'point': 'primary'}, smallest class half 436, 156.1 s
+whole-trace data: cycle 3, 8 keys x 4096 nonces, seed 7, 2.3 s
+signal data: 8 keys x 4096 nonces, seed 7, {'clk_level': 0, 'inputs': 'hold', 'point': 'secondary'}, smallest class half 436, 151.9 s
+  flavours: SRAM 1331  RVT 1322  LVT 258  SLVT 129
+  verified: wns 0.01  hold 51.53 -> timing met
+  held-out / training whole-trace variance: cycle 2: 1.08  cycle 3: 1.04
+
+  held-out (seed 7):
+  design                           cycle  leak nW   whole pW2    var pW2    key pW2
+  security_whole_c23_300ps_lw1e-6      2    782.0     2012895     858534     504636
+  security_whole_c23_300ps_lw1e-6      3    782.1     2807560      37137      15566
+  leakage_300ps                        2    513.8     3736748    2547900    1211149
+  leakage_300ps                        3    512.7     5358527      57858      33389
+  security_var_300ps                   2   2190.3     3203814      96641      60112
+  security_var_300ps                   3   2194.4   156869339    8390273    3450169
+  security_var_300ps_lw1e-6            2    726.3     3061048      97688      64898
+  security_var_300ps_lw1e-6            3    726.4    14458337     547296     242488
+  security_whole_300ps                 2   1991.7     1846624    1008279     642916
+  security_whole_300ps                 3   1994.7   143148840    8139498    2930144
+  security_whole_300ps_lw1e-6          2    741.9     1658866    1096286     729725
+  security_whole_300ps_lw1e-6          3    741.7    26808691    1148627     366154
+  wrote results/vt/security_whole_c23_300ps_lw1e-6.json (535.2 s)
+elapsed 8:55.73, max RSS 512120 kB
+exit 0

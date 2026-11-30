@@ -1,0 +1,24 @@
+﻿  experiment 1/20 done (54 s)
+  experiment 2/20 done (109 s)
+  experiment 3/20 done (164 s)
+  experiment 4/20 done (218 s)
+  experiment 5/20 done (272 s)
+  experiment 6/20 done (325 s)
+  experiment 7/20 done (380 s)
+  experiment 8/20 done (434 s)
+  experiment 9/20 done (487 s)
+  experiment 10/20 done (541 s)
+  experiment 11/20 done (596 s)
+  experiment 12/20 done (649 s)
+  experiment 13/20 done (703 s)
+  experiment 14/20 done (757 s)
+  experiment 15/20 done (810 s)
+  experiment 16/20 done (864 s)
+  experiment 17/20 done (916 s)
+  experiment 18/20 done (968 s)
+  experiment 19/20 done (1020 s)
+  experiment 20/20 done (1072 s)
+leakage_300ps                mean    512.66 nW   std within a key  2304.18 pW
+security_whole_c23_300ps     mean   1000.42 nW   std within a key  1653.87 pW
+security_whole_c23_300ps_lw1e-6 mean    782.02 nW   std within a key  1669.46 pW
+wrote results/raw/traces_multicycle_c3_300ps.npz

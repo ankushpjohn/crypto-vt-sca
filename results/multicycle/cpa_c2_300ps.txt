@@ -1,0 +1,19 @@
+﻿20 experiments (keys) x 400000 traces, model distance
+
+noise 0.0 pW
+  assignment                         SNR  col SR@N  key SR@N     N@0.5     N@0.8     N@0.9   N90 key
+  leakage_300ps                 1.04e-02     0.987     0.200       198      2291      6792   >400000
+                               90% CI over keys: N@0.5 [151, 260]  N@0.8 [1745, 2291]  N@0.9 [5176, 8913]
+  security_whole_c23_300ps      8.67e-03     0.938     0.000       260      5176     20139   >400000
+                               90% CI over keys: N@0.5 [198, 341]  N@0.8 [5176, 6792]  N@0.9 [20139, 26426]
+  security_whole_c23_300ps_lw1e-6  6.92e-03     0.917     0.000       341      5176     34677   >400000
+                               90% CI over keys: N@0.5 [260, 448]  N@0.8 [5176, 6792]  N@0.9 [20139, 102814]
+
+noise 2000.0 pW
+  assignment                         SNR  col SR@N  key SR@N     N@0.5     N@0.8     N@0.9   N90 key
+  leakage_300ps                 5.07e-03     0.980     0.250       448      3944     11696   >400000
+                               90% CI over keys: N@0.5 [448, 588]  N@0.8 [3944, 5176]  N@0.9 [8913, 15347]
+  security_whole_c23_300ps      2.87e-03     0.940     0.000       772     15347     59710   >400000
+                               90% CI over keys: N@0.5 [588, 1330]  N@0.8 [15347, 20139]  N@0.9 [45503, 59710]
+  security_whole_c23_300ps_lw1e-6  2.33e-03     0.923     0.000      1013     20139     59710   >400000
+                               90% CI over keys: N@0.5 [772, 1330]  N@0.8 [15347, 26426]  N@0.9 [45503, 134913]
