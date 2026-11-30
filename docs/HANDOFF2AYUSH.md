@@ -937,9 +937,50 @@ cells somewhere, and they leak in every cycle. The difference from the
 earlier designs is that the 2× is real in every cycle instead of 26× in one
 cycle and up to 29× worse in the other twelve.
 
-**Pending:** the one-column attack at cycle 2 and the three-column attack at
-cycles 2 and 3 on both new designs (running). Lower total variance does not
-by itself mean a harder attack.
+**The attacks** (20 keys × 400 000 traces, seed 2026, as in 11.9 and 11.16;
+traces to 50 / 80 / 90 % column success; ratio to the baseline in brackets):
+
+| Attack | Noise (pW) | Baseline | Multi-cycle, w = 0 | Multi-cycle, w = 1e-6 |
+|---|---|---|---|---|
+| One-column, cycle 2 | 0 | 198 / 2291 / 6792 | 260 / 5176 / 20139 (1.3 / 2.3 / 3.0) | 341 / 5176 / 34677 (1.7 / 2.3 / 5.1) |
+| | 2000 | 448 / 3944 / 11696 | 772 / 15347 / 59710 (1.7 / 3.9 / 5.1) | 1013 / 20139 / 59710 (2.3 / 5.1 / 5.1) |
+| Three-column, cycle 2 | 0 | 198 / 1013 / 3006 | 198 / 1745 / 3944 (1.0 / 1.7 / 1.3) | 198 / 1745 / 3944 (1.0 / 1.7 / 1.3) |
+| | 2000 | 341 / 2291 / 5176 | 448 / 5176 / 11696 (1.3 / 2.3 / 2.3) | 588 / 5176 / 11696 (1.7 / 2.3 / 2.3) |
+| Three-column, cycle 3 | 0 | 1745 / 6792 / 20139 | 2291 / 34677 / >400k (1.3 / 5.1 / >19) | 2291 / 15347 / >400k (1.3 / 2.3 / >19) |
+| | 2000 | 3006 / 15347 / 34677 | 6792 / 59710 / >400k (2.3 / 3.9 / >11) | 5176 / 45503 / >400k (1.7 / 3.0 / >11) |
+
+Column success at 400 000 traces, three-column attack: cycle 2 1.000 and
+0.998, cycle 3 0.855 and 0.878 (baseline 0.998 and 0.950). Full key from the
+cycle-2 three-column attack: baseline 18/20, w = 0 20/20, w = 1e-6 17/20.
+Checks: the baseline rows equal 11.9's at cycle 2 and Ayush's 11.16 at cycle
+3, to every digit; the baseline's spread within a key (1974.78 pW at cycle 2,
+2304.18 pW at cycle 3) matches √3.74M and √5.36M above.
+
+**Reading, together with 11.16:**
+
+- **Against the attacks we have, the multi-cycle designs bought nothing.**
+  For every design the attacker's best cycle is 2 (11.16), and there the
+  multi-cycle designs are the weakest security designs against the
+  three-column attack: 3944 traces to 90 % against 5176 for the whole
+  designs and 6792 for your `var`, w = 1e-6 (noise 0; with 2000 pW, 11 696
+  against 15 347). The cycle-3 weakness they were built to remove is one
+  this attack cannot use: it fails on the earlier designs at cycle 3
+  (11.16).
+- **What they do buy** is that no cycle is worse than the baseline in total
+  variance. That matters against an attacker we have not built (11.16's
+  last point: a larger profile, templates over more columns, a model of
+  round 2) and against a TVLA test, which would flag the earlier designs
+  at cycles 3–14.
+- At cycle 3 their column success stops at 0.86–0.88, the same plateau as
+  in 11.16 but higher (the earlier designs stop at 0.47–0.59), because they
+  have fewer fast cells in the round-2 logic.
+- 2× less total variance gave at most 2.3× more traces against the
+  three-column attack at cycle 2, and none at 50 % without noise: total
+  variance is a weak predictor of this attack's cost.
+
+Runs and outputs (Ankush's scratch, to be copied into `results/`): the two
+design JSONs, `cpa_c2`, `mc_c2`, `mc_c3` (.json and .txt). About 2.5 hours
+in all; each template profile took 36 minutes.
 
 ### 11.15 Review of the three-column attack (Ayush)
 
