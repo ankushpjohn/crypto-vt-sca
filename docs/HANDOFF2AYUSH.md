@@ -770,6 +770,8 @@ keep the reported numbers and state this as a limitation.
 
 Files: `results/nonces/` (design and common scores; README has the commands).
 
+**Update:** the design has since been attacked; see 11.18.
+
 ### 11.13 Tasks for you (Ayush)
 
 Three tasks, in this order. Each writes to its own results folder, so none
@@ -1138,3 +1140,125 @@ on it scatters around zero in both signs, within the estimation noise
 differ in how a one-column attacker sees them (cycle 3 is the worst, later
 cycles show nothing), but not in total variance: after round 1 every cycle
 looks the same, and a cost over cycles 2 and 3 covers all thirteen.
+
+### 11.18 The 32 768-nonce design under attack
+
+Traces and attacks at cycle 2 for the baseline, your reported `var`
+design (4096 training nonces, w = 0) and the 32 768-nonce one. Settings as
+in `results/mc/` (20 keys × 400 000 traces, seed 2026), so the baseline rows
+equal `results/mc/mc_300ps.txt`. Files: `results/nonces/`
+(`traces_n32k_300ps.txt`, `cpa_n32k_300ps`, `mc_n32k_300ps`; the README has
+the commands). Traces for 50 / 80 / 90 % per-column success, no noise:
+
+| Design | Leakage (nW) | One-column | Three-column | Full keys at 400k (three-column) |
+|---|---|---|---|---|
+| Baseline | 514 | 198 / 2291 / 6792 | 198 / 1013 / 3006 | 18/20 |
+| `var`, 4096 nonces | 2190 | 3944 / 59 710 / >400k | 448 / 2291 / 5176 | 16/20 |
+| `var`, 32 768 nonces | 2155 | 8913 / >400k / >400k | 341 / 1330 / 2291 | 20/20 |
+
+Training on more nonces does what 11.12 predicted against the one-column
+attack: 45× the baseline at 50 %, against 20×. But the three-column attack
+breaks it **faster than the baseline** at 90 % (2291 against 3006). Its
+whole-trace variance is 1.28× the baseline's at cycle 2 and 23–25× in
+cycles 3–14 (11.17). Pushing the per-column signal lower pushed more leakage
+into the structure it does not measure. In the report this is a limitation,
+not a design.
+
+### 11.19 Your `key` design under attack
+
+`results/vt/security_key_300ps.json` (commit fe41722) attacked at cycles 2
+and 3, plus a cycle scan. Files: `results/key/`, README with commands; all
+baseline rows equal the committed ones to every digit.
+
+| Attack | `key` design | Ratio to baseline |
+|---|---|---|
+| One-column, cycle 2 | 11 696 / >400k / >400k | 59× at 50 % (best of all designs) |
+| Three-column, cycle 2 | 448 / 2291 / 5176 | 2.3 / 2.3 / 1.7× |
+| Three-column, cycle 2, 2000 pW | 1013 / 5176 / 11 696 | 3.0 / 2.3 / 2.3× |
+| Three-column, cycle 3 | fails: column success stops at 0.67 | – |
+
+Leakage 2140 nW (4.2× the baseline); SRAM 1370, RVT 1049, LVT 266, SLVT
+355. Whole-trace variance 1.05× the baseline's at cycle 2 and 25.0–26.4× in
+cycles 3–14: it hides the per-column signal without removing any leakage,
+and it displaces into later cycles as much as `var` (w = 0) does. Against
+the three-column attack it is no better than your `var` low-power design.
+
+### 11.20 Why `var` low power beats the lower-variance designs
+
+The puzzle: the whole-trace and multi-cycle designs have less total
+variance than `var` low power (1.7–2.0M against 3.06M pW² at cycle 2), yet
+the three-column attack needs fewer traces on them (3944–5176 against 6792
+to 90 %). A separate analysis (Ankush's side, scripts in scratch) found:
+
+- **The attack's noise is the whole within-key variance V.** The residual
+  after a triple's class means is at least 0.97 V for every design. The
+  whole-trace and multi-cycle costs cut V about 2×, so they cut the
+  attacker's noise as much as its signal.
+- **The attack discards much of `var`'s evidence.** For each column the
+  attack takes the best of the 16 hypotheses consistent with a column
+  class, i.e. it lets the other two columns' key bits float. In the `var`
+  designs a hypothesis with wrong partner bits fits almost as well: a
+  median 42 % of the column evidence survives that maximum, against 87–93 %
+  for the whole-trace and multi-cycle designs and 95 % for the baseline.
+  With partner bits fixed at the truth, `var` low power carries *more*
+  column evidence than the whole-trace designs.
+- **A column-level SNR predicts the attack.** It is the evidence per
+  column, summed over its 15 triples with partner bits free and with the
+  noise correlation between triples, over V. It ranks all eight 300 ps
+  designs as the attack does (Spearman ρ = −0.97). In a Gaussian model it
+  predicts N90 exactly for five and within one or two grid steps for the
+  other three. Per-triple key-dependent SNR ranks them wrongly (ρ = +0.25),
+  and so does total variance.
+- **Profile size is not the reason. This corrects my reading of the
+  half-profile check in 11.15.** We profiled with 256 keys (two halves),
+  512 keys (two seeds) and 1024 keys. Every design gains only 0.01–0.02
+  column success, by similar amounts. At 1024 keys, 90 % needs 2291
+  (baseline), 3006 (multi-cycle) and 6792 (`var` low power): 3.0× the
+  baseline, not lower. The 8913 at half profile was a 0.014 shift across a
+  flat 0.9 line. Ratios at 90 % carry about one grid step (1.31×) of
+  profile-to-profile noise, so 1.3× against 1.7× differences between
+  designs are not significant.
+
+What it means: `var` low power's 2.3–3.0× against this attack is real and
+stable, but it comes from the way this attack combines evidence. An attacker
+that decodes columns jointly, for example by fixing the most confident
+columns first, could likely use the 58 % it now throws away. It is the same
+pattern as before: each cost resists the attack that matches its blind
+spot. A cost aimed at this attack would minimise the column-level SNR, but
+that would be one more round of the same race; we have not built it.
+
+The 1024-key and analysis outputs are in the analysing session's scratch,
+not in `results/`.
+
+### 11.21 The report (30 November, night)
+
+- **Deadline:** report and presentation are both due **1 December**.
+- **Report:** revised and pushed (`0dfbb51`; compiled PDF `report/main.pdf`
+  in `852386f`). Framing: it leads with the 2.3× against the three-column
+  attack, gives 15–34× as the one-column result `var` was built for, and
+  closes on the lesson that each cost moves leakage to where it does not
+  look. In: whole-trace, multi-cycle and `key` costs, TVLA, the later-cycle
+  displacement (new Fig. 4), and the 32 768-nonce result as a limitation.
+  Within 6 pages plus 1 of references.
+- **Being corrected now:**
+  - the text still calls 2.3× an upper estimate (wrong, see 11.20);
+  - it says "why is an open question" (now answered);
+  - it gives multi-cycle's 1.3× without saying that it is one grid step.
+- **Please read the report and agree or object before submission.** It
+  qualifies your 15–34× headline. Check in particular your contributions
+  line: it credits you with the reference model review, the netlist
+  evaluator, signal scoring with the `var` and `key` costs, LiCSPA, traces
+  and attacks, the any-cycle evaluator and the figures.
+- **AI Usage Statement (mandatory in this course):** the report names Claude
+  Code (Anthropic) for code, experiments, reference checks and drafting. If
+  you used other AI tools, tell Ankush so they can be listed.
+- **Presentation:** at most 10 slides plus 1 title slide, in the course's
+  order:
+  - title;
+  - motivation and background (2);
+  - literature survey (1);
+  - proposed design (2);
+  - implementation and simulation results (2);
+  - novelty claims and improvements over the state of the art (1);
+  - conclusion and future work (1);
+  - acknowledgement, AI disclosure and simulation tools (1).
