@@ -1,0 +1,5 @@
+key 1/4 (102 s)
+key 2/4 (161 s)
+key 3/4 (204 s)
+key 4/4 (248 s)
+wrote results/raw/varwhole/keydiff.npz (248 s)

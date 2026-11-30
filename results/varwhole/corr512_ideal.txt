@@ -1,0 +1,11 @@
+profile groups [0, 1, 2, 3]; nsub 16384; ideal True
+design                                    V   snr_ind  snr_homo   snr_emp  corr_x  N90 ind    homo     emp  N50 emp  N80 emp
+leakage_300ps                      3.91e+06   0.00133  0.000251  0.000251    9.46      341    2291    2291      260     1330 (55 s)
+security_var_300ps                 3.21e+06  0.000372  0.000109   0.00011    3.04     1330    3944    3944      341     1745 (86 s)
+security_var_300ps_lw1e-6          3.08e+06  0.000232  8.72e-05  8.74e-05    5.33     1745    6792    6792      448     2291 (116 s)
+security_var_300ps_n32k            4.74e+06   0.00166  0.000681  0.000674    2.13      772    1745    1745      198      772 (147 s)
+security_whole_300ps               1.91e+06  0.000854  0.000197  0.000196    7.64      772    3944    3944      341     1745 (178 s)
+security_whole_300ps_lw1e-6        1.74e+06  0.000875   0.00021  0.000211    6.83      772    3944    3944      260     1745 (206 s)
+security_whole_c23_300ps           2.03e+06   0.00117  0.000225  0.000224    6.43      588    3006    3006      260     1745 (225 s)
+security_whole_c23_300ps_lw1e-6    2.07e+06  0.000976  0.000195  0.000195    7.42      588    3944    3944      341     1745 (254 s)
+wrote results/varwhole/corr512_ideal.json

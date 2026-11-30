@@ -1,0 +1,6 @@
+profile groups [0, 1]; nsub 16384; ideal False
+design                                    V   snr_ind  snr_homo   snr_emp  corr_x  N90 ind    homo     emp  N50 emp  N80 emp
+leakage_300ps                      3.91e+06  0.000726  0.000194  0.000194    9.01      448    3006    3006      260     1330 (31 s)
+security_var_300ps_lw1e-6          3.08e+06  0.000122  4.92e-05  4.81e-05    3.74     2291    6792    6792      448     2291 (47 s)
+security_whole_c23_300ps           2.03e+06  0.000592  0.000145  0.000144    5.25     1013    3944    3944      341     1745 (67 s)
+wrote results/varwhole/corr256.json

@@ -1,0 +1,9 @@
+profile ['results/raw/varwhole/prof512_s3131.npz']: entries median 4070, incomplete rows 8
+leakage_300ps                     N50 198 N80 1013 N90 3006 colSR 0.998 triSR 0.938 (209 s)
+security_var_300ps                N50 448 N80 2291 N90 5176 colSR 0.997 triSR 0.709 (412 s)
+security_var_300ps_lw1e-6         N50 448 N80 2291 N90 6792 colSR 0.993 triSR 0.660 (616 s)
+security_var_300ps_n32k           N50 341 N80 1330 N90 2291 colSR 1.000 triSR 0.604 (765 s)
+security_whole_300ps              N50 198 N80 1745 N90 5176 colSR 1.000 triSR 0.870 (892 s)
+security_whole_300ps_lw1e-6       N50 198 N80 2291 N90 5176 colSR 0.980 triSR 0.885 (1021 s)
+security_whole_c23_300ps          N50 198 N80 1745 N90 3944 colSR 1.000 triSR 0.909 (1167 s)
+security_whole_c23_300ps_lw1e-6   N50 198 N80 1745 N90 3944 colSR 0.998 triSR 0.862 (1302 s)

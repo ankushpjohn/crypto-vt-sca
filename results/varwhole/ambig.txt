@@ -1,0 +1,9 @@
+design                            ratio med ratio p10 partner% single p10  free p10
+leakage_300ps                         0.951     0.580     27.3     131478     96722
+security_var_300ps                    0.410     0.193     59.7      66874     27469
+security_var_300ps_lw1e-6             0.420     0.161     60.0      55053     18305
+security_var_300ps_n32k               0.443     0.236     70.3     177971     80860
+security_whole_300ps                  0.919     0.388     39.0      31282     24833
+security_whole_300ps_lw1e-6           0.933     0.416     38.4      33730     22925
+security_whole_c23_300ps              0.931     0.504     39.8      39379     33677
+security_whole_c23_300ps_lw1e-6       0.867     0.412     40.9      37706     28882

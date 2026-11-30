@@ -1,0 +1,11 @@
+profile groups [0, 1, 2, 3] (halves [0, 1] / [2, 3]); added noise 0.0 pW
+design                                    V         R        B       K     Kh*    Pbar   delta     SNR_K    d2col  N90obs pred_eff  pred_id
+leakage_300ps                      3.91e+06  3.78e+06 1.24e+05 6.12e+04   6e+04 6.19e+04     660    0.0162             3006      341      341
+security_var_300ps                 3.21e+06  3.19e+06 1.49e+04 1.28e+04 1.24e+04 1.25e+03     789   0.00401             5176     1013     1330
+security_var_300ps_lw1e-6          3.08e+06  3.06e+06 1.49e+04 1.25e+04 1.21e+04 1.33e+03     981   0.00407             6792     1745     1745
+security_var_300ps_n32k            4.74e+06  4.73e+06  1.8e+04 1.65e+04 1.59e+04     981     498   0.00349             2291      588      772
+security_whole_300ps               1.91e+06  1.86e+06 5.33e+04 3.34e+04 3.34e+04 1.74e+04     471     0.018             5176      772      772
+security_whole_300ps_lw1e-6        1.74e+06  1.69e+06  5.5e+04 3.55e+04 3.48e+04 1.63e+04 1.94e+03     0.021             5176     1013      772
+security_whole_c23_300ps           2.03e+06  1.97e+06 5.46e+04 3.4e+04 3.47e+04 1.78e+04     351    0.0172             3944      588      588
+security_whole_c23_300ps_lw1e-6    2.07e+06  2.02e+06 4.62e+04 2.75e+04 2.79e+04 1.62e+04     562    0.0136             3944      772      588
+wrote results/varwhole/an512.json
