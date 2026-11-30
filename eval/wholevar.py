@@ -24,6 +24,16 @@ every trace, so the new variance is exact and cheap:
 
 Cell states are stored once (uint8, cells x executions); a cell's leakage in
 any flavour is a table look-up on its row.
+
+Optimising one cycle moves leakage into the next: cells that are constant at
+cycle 2 for a fixed key cost nothing there, and both single-cycle costs made
+many of them SLVT, so the designs leak 2.8-27x more at cycle 3
+(docs/HANDOFF2AYUSH.md, 11.10). MultiCycleCost therefore adds the whole-trace
+variance of several cycles (the same keys and nonces in each), in pW^2,
+normalised by the all-RVT value at the first cycle. WholeData supports
+cycles 2 and 3. That is enough: eval/netlist_eval.py now stops in any cycle
+2-14, and every cycle from 3 to 14 has the same whole-trace variance
+(handoff 11.17).
 """
 from __future__ import annotations
 
@@ -34,14 +44,20 @@ import numpy as np
 from netlist_eval import Core, random_words
 
 
+CYCLES = (2, 3)     # cycles WholeData can stop in: 2 = "primary", 3 = "secondary"
+
+
 class WholeData:
-    """Logic state of every cell for K keys x n random nonces."""
+    """Logic state of every cell for K keys x n random nonces, in one clock cycle."""
 
     def __init__(self, core: Core, keys: int = 8, nonces: int = 4096, seed: int = 1,
-                 clk_level: int = 0, inputs: str = "hold", chunk: int = 4096, log=print):
+                 clk_level: int = 0, inputs: str = "hold", chunk: int = 4096, log=print,
+                 cycle: int = 2):
+        if cycle not in CYCLES:
+            raise NotImplementedError(f"cycle {cycle}: WholeData supports only cycles {CYCLES} (cycles 3-14 look alike, handoff 11.17)")
         t0 = time.time()
         rng = np.random.default_rng(seed)
-        self.core, self.K, self.n, self.seed = core, keys, nonces, seed
+        self.core, self.K, self.n, self.seed, self.cycle = core, keys, nonces, seed, cycle
         self.key0, self.key1 = random_words(rng, keys), random_words(rng, keys)
         ncell = len(core.instances)
         self.statesT = np.zeros((ncell, keys * nonces), dtype=np.uint8)   # row = cell
@@ -51,11 +67,14 @@ class WholeData:
                 hi = min(nonces, lo + chunk)
                 m = hi - lo
                 run = core.run(np.full(m, self.key0[k]), np.full(m, self.key1[k]), n0[lo:hi], n1[lo:hi],
-                               clk_level=clk_level, inputs=inputs, seed=seed * 1000003 + k * 1009 + lo)
-                self.statesT[:, k * nonces + lo:k * nonces + hi] = run.states.T
+                               clk_level=clk_level, inputs=inputs, secondary=(cycle == 3),
+                               seed=seed * 1000003 + k * 1009 + lo)
+                st = run.states if cycle == 2 else core.states_of(run.nets_next)
+                self.statesT[:, k * nonces + lo:k * nonces + hi] = st.T
         self.lut = core.lut                                                 # (flavours, cells, states)
         self.cols = np.arange(ncell)
-        log(f"whole-trace data: {keys} keys x {nonces} nonces, seed {seed}, {time.time() - t0:.1f} s")
+        log(f"whole-trace data: cycle {cycle}, {keys} keys x {nonces} nonces, seed {seed}, "
+            f"{time.time() - t0:.1f} s")
 
     def cell_leak(self, f: int, i: int) -> np.ndarray:
         """Leakage of cell i in flavour f for every execution (pW)."""
@@ -154,3 +173,56 @@ class WholeVarCost:
 
     def whole_pw2(self) -> float:
         return self._var
+
+
+class MultiCycleCost:
+    """Cost for opt/vt_assign.py: whole-trace variance summed over several cycles.
+
+    datas holds one WholeData per cycle, built with the same keys, nonces and
+    seed. Each cycle's variance is in pW^2 and all share one scale (the
+    all-RVT variance at the first cycle), so a pW^2 counts the same in every
+    cycle. The optional leakage term uses each cell's mean leakage averaged
+    over the cycles.
+    """
+
+    def __init__(self, datas: list[WholeData], flavour: dict[str, str], leak_weight: float = 0.0,
+                 scale: float | None = None):
+        if len({(d.K, d.n, d.seed) for d in datas}) != 1:
+            raise ValueError("every cycle's data must use the same keys, nonces and seed")
+        first = datas[0]
+        core = first.core
+        self.leak_weight = leak_weight
+        self.cycles = [d.cycle for d in datas]
+        self.name = ("security-whole-cycles-" + "+".join(map(str, self.cycles))
+                     + (f"+{leak_weight:g}leak" if leak_weight else ""))
+        self._col = {inst: k for k, inst in enumerate(core.instances)}
+        self._fl = {f: i for i, f in enumerate(core.flavours)}
+        self._fidx = core.flavour_index(flavour)
+        if scale is None:
+            ref = first.whole(first.S(np.full_like(self._fidx, self._fl["RVT"])))
+            scale = ref if ref > 0 else 1.0
+        self.scale = scale
+        self.parts = [WholeVarCost(d, flavour, leak_weight=0.0, scale=scale) for d in datas]
+        self._mean = np.mean([p._mean for p in self.parts], axis=0)     # (flavours, cells)
+
+    def delta(self, inst: str, new_flavour: str) -> float:
+        out = sum(p.delta(inst, new_flavour) for p in self.parts)
+        if self.leak_weight:
+            i = self._col[inst]
+            out += self.leak_weight * (self._mean[self._fl[new_flavour], i] - self._mean[self._fidx[i], i])
+        return out
+
+    def commit(self, inst: str, new_flavour: str) -> None:
+        for p in self.parts:
+            p.commit(inst, new_flavour)
+        self._fidx[self._col[inst]] = self._fl[new_flavour]
+
+    def total(self) -> float:
+        t = sum(p.total() for p in self.parts)
+        if self.leak_weight:
+            t += self.leak_weight * float(self._mean[self._fidx, np.arange(len(self._fidx))].sum())
+        return t
+
+    def whole_pw2(self) -> dict[int, float]:
+        """Current whole-trace variance per cycle, pW^2."""
+        return {c: p.whole_pw2() for c, p in zip(self.cycles, self.parts)}
