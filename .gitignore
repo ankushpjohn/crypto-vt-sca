@@ -19,3 +19,4 @@ __pycache__/
 .venv/
 docs/HANDOFF2CLAUDE.md
 docs/HANDOFF2CLAUDE_REPORT.md
+docs/agents/
