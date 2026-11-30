@@ -1,0 +1,37 @@
+attack point: primary (cycle 2)
+20 keys x 400000 traces, 2 designs; profiling 512 keys x 32768 nonces
+  profiling key 32/512 (170 s)
+  profiling key 64/512 (338 s)
+  profiling key 96/512 (504 s)
+  profiling key 128/512 (645 s)
+  profiling key 160/512 (767 s)
+  profiling key 192/512 (877 s)
+  profiling key 224/512 (8834 s)
+  profiling key 256/512 (8942 s)
+  profiling key 288/512 (9047 s)
+  profiling key 320/512 (9153 s)
+  profiling key 352/512 (9258 s)
+  profiling key 384/512 (9364 s)
+  profiling key 416/512 (9468 s)
+  profiling key 448/512 (9575 s)
+  profiling key 480/512 (9680 s)
+  profiling key 512/512 (9785 s)
+  warning: 512 of 1310720 template entries have no data; hypotheses that need them are never chosen
+  template entries: min 0, median 4070 executions
+  hypotheses without a complete template row: 8 of 20480
+
+noise 0 pW
+  design                          col SR triple SR  key SR     N@0.5     N@0.8     N@0.9
+  leakage_300ps                    0.998     0.938   0.900       198      1013      3006
+                                 90% CI over keys: N@0.5 [151, 198]  N@0.8 [1013, 1330]  N@0.9 [2291, 3006]
+  security_key_300ps               0.992     0.505   0.600       448      2291      5176
+                                 90% CI over keys: N@0.5 [448, 588]  N@0.8 [2291, 3006]  N@0.9 [5176, 6792]
+
+noise 2000 pW
+  design                          col SR triple SR  key SR     N@0.5     N@0.8     N@0.9
+  leakage_300ps                    0.996     0.934   0.800       341      2291      5176
+                                 90% CI over keys: N@0.5 [341, 448]  N@0.8 [2291, 2291]  N@0.9 [5176, 6792]
+  security_key_300ps               0.992     0.489   0.600      1013      5176     11696
+                                 90% CI over keys: N@0.5 [772, 1013]  N@0.8 [5176, 5176]  N@0.9 [8913, 11696]
+
+wrote results/key/mc_c2_300ps.json (10363 s)
