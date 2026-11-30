@@ -13,7 +13,7 @@
 
 % Open points for the authors. Set \showtodostrue to false before submission:
 % every \todo then disappears.
-\newif\ifshowtodos \showtodostrue
+\newif\ifshowtodos \showtodosfalse
 \newcommand{\todo}[1]{\ifshowtodos\textcolor{red}{[#1]}\fi}
 
 \begin{document}
@@ -35,20 +35,24 @@ an attacker who stops the clock can recover the key of a cryptographic core
 from its leakage current. Low-threshold-voltage (low-Vt) cells, which timing
 closure requires, amplify this signal, yet standard flows choose Vt flavours
 for timing and total leakage alone. We formulate Vt assignment as an
-optimisation: meet a fixed clock period while minimising the key-dependent
-static leakage, changing only the Vt flavour of each cell of an unchanged
-netlist. We implement a round-per-cycle Ascon-AEAD128 core in the ASAP7 7\,nm
-library, compute every cell's logic state per execution by gate-level
-evaluation, and use the library's per-state leakage to score and update the
-key-dependent signal exactly for each candidate swap inside a greedy
-timing-closure loop. Against a timing-driven assignment at the same clock
-period, with no area overhead, the security-driven assignment reduces the
-signal by $2.6\times$--$26\times$ and increases the traces a profiled
-attacker needs for 50\% per-column key recovery by $2.3\times$--$15\times$
-(and for 80\% by $3\times$ to more than $133\times$), at $1.11\times$--$1.41\times$
-the total static leakage. A reimplementation of LiCSPA, a recent
-flip-flop-based countermeasure, fails timing at the tightest period and gives
-no protection at the middle one.
+optimisation: meet a fixed clock period while minimising a security cost,
+changing only the Vt flavour of each cell of an unchanged netlist. We
+implement a round-per-cycle Ascon-AEAD128 core in the ASAP7 7\,nm library,
+compute every cell's logic state by gate-level evaluation, and update the
+cost exactly for each candidate swap inside a greedy timing-closure loop.
+Optimising a per-column signal raises the traces a profiled attacker needs
+for 50--80\% per-column success $15$--$34\times$ at 300\,ps, but only against
+an attacker who targets one S-box column at a time. Against a template attack
+over the three columns that the linear layer combines, the best design needs
+only $2.3\times$ the baseline's traces, and every design leaks most full keys
+within 400\,000 traces. The optimiser also moves leakage into the cycles its cost does not
+see: one cycle later, every single-cycle design has $2.7$--$30\times$ the
+baseline's trace variance. A cost over two cycles keeps the variance at about
+half the baseline's in all 13 cycles an attacker can stop in, but buys only
+$1.3\times$ against the three-column attack ($2.3\times$ with added noise). Vt assignment alone thus
+gives about $2\times$; larger gains need changes to what leaks. A
+reimplementation of LiCSPA fails timing at the tightest period and gives no
+protection at the middle one.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -65,30 +69,36 @@ exploit this by halting the clock and averaging the leakage current. They
 have recovered keys from FPGAs~\cite{moradi2014} and ASICs, and they make
 attacks on first-order threshold implementations practical: a third-order
 static attack broke a PRESENT prototype chip with under 200\,000 traces,
-against about 5 million for dynamic power~\cite{moos2017}. Static leakage
+far fewer than the corresponding dynamic-power attack~\cite{moos2017}. Static leakage
 grows in importance at advanced nodes.
 
 Cells with a low threshold voltage are faster but leak more, and their
 leakage varies more with their state. Timing closure needs them on critical
 paths, so the choice of Vt flavour for each cell decides how much
-data-dependent leakage a design exposes. Bhandari et al.\ showed that the
-placement of low-Vt cells and the timing constraint, not speed alone,
-determine a design's resilience to static power attacks~\cite{bhandari2024}.
+data-dependent leakage a design exposes. Bhandari et al.\ found that the
+timing constraint and the distribution of Vt flavours, more than speed alone,
+decide a design's resilience to static power attacks~\cite{bhandari2024}.
 Yet standard flows assign Vt flavours for timing and total leakage power only.
 
 We ask: under a fixed clock period, how should Vt flavours be assigned to
 every cell of a cryptographic core to minimise its exploitable static
 leakage, without adding area? Our contributions are:
 \begin{itemize}
-\item a key-dependent static-leakage signal that can be computed and updated
-exactly per cell swap, and a greedy timing-closure algorithm that uses it as
-its cost, covering combinational and sequential cells and adding no logic;
+\item security costs that can be updated exactly per cell swap (a per-column
+signal, the whole-trace variance, and its sum over clock cycles), and a
+greedy timing-closure algorithm that uses any of them, covering combinational
+and sequential cells and adding no logic;
 \item an open-source flow (Yosys, OpenSTA, ASAP7) that produces a verified
 Ascon-AEAD128 netlist, simulated static-power traces and per-cell
 key-dependent leakage;
-\item an evaluation at three clock periods against a conventional
-timing-driven assignment and a reimplementation of LiCSPA~\cite{licspa},
-under correlation and template attacks, with confidence intervals.
+\item an evaluation at three clock periods against a timing-driven
+assignment and a reimplementation of LiCSPA~\cite{licspa}, under one-column
+and three-column template attacks, CPA and TVLA, at every cycle an attacker
+can stop in;
+\item the finding that each cost moves leakage to where it does not look,
+into combinations of columns and into later cycles, so that the gain against
+the strongest attack we built is about $2\times$, not the $15$--$34\times$ the
+targeted cost suggests.
 \end{itemize}
 
 %======================================================================
@@ -101,7 +111,8 @@ Ascon-AEAD128~\cite{sp800232,ascon} operates on a 320-bit state of five
 $\mathit{IV}\,\|\,K\,\|\,N$ (a fixed 64-bit IV, a 128-bit key and a 128-bit
 nonce) and applies 12 rounds. Each round adds a round constant to $x_2$,
 applies a 5-bit S-box to each of the 64 bit-columns, and diffuses each word
-by XOR with two rotations of itself. In the first round, S-box column $j$
+by XOR with two rotations of itself, so each output bit depends on three
+columns. In the first round, S-box column $j$
 takes one IV bit, two key bits ($x_1[j], x_2[j]$) and two nonce bits
 ($x_3[j], x_4[j]$). With the key fixed, the column's output therefore takes
 four values, one for each value of its two nonce bits. An attacker who knows
@@ -113,10 +124,9 @@ separately; 64 columns give the 128-bit key.
 Moradi gave the first practical key recovery from static
 power~\cite{moradi2014}; Moos et al.\ showed that threshold implementations
 do not raise its complexity much~\cite{moos2017}. Bhandari et al.\ studied
-the role of standard cells: replacing state-register flip-flops with LVT
-cells raised the traces needed by $3$--$5\times$, but the Vt choices outside
-the swept registers were made by a delay-driven timing repair with no
-security term~\cite{bhandari2024}. LiCSPA replaces randomly chosen state
+the role of standard cells, sweeping the Vt flavour of the state-register
+flip-flops, but the Vt choices outside the swept registers were made by a
+delay-driven timing repair with no security term~\cite{bhandari2024}. LiCSPA replaces randomly chosen state
 flip-flops with pairs of LVT flip-flops, one chosen at random per operation,
 and reports $79$--$96\times$ more traces at a few percent area on
 AES~\cite{licspa}. ASCENT searches synthesis recipes with learning and tree
@@ -131,17 +141,20 @@ static-power countermeasure has been evaluated against profiled attacks.
 
 We use the standard measures of side-channel security: the success rate of
 an attack and the number of traces needed to reach a given success
-rate~\cite{standaert2009}, and the signal-to-noise ratio (SNR), the variance
+rate~\cite{standaert2009}, the signal-to-noise ratio (SNR), the variance
 of the data-dependent mean leakage over the variance of the
-rest~\cite{mangard2004}.
+rest~\cite{mangard2004}, and the fixed-versus-random Welch $t$-test
+(TVLA)~\cite{goodwill2011}.
 
 %======================================================================
 \section{Threat and Leakage Model}
 
-The attacker controls the clock and stops it, low, one cycle after the core
-is started. At that moment the state register holds
+The attacker controls the clock and stops it, low, in a cycle of their
+choice; the input ports hold their last values. In cycle $c$ ($2\le c\le14$)
+the state register holds the state after $c-2$ rounds and the logic computes
+the next round. Our costs and most attacks use cycle~2: the register holds
 $\mathit{IV}\,\|\,K\,\|\,N$, the round counter is zero, and the round-1 logic
-has settled; the input ports hold their last values. The attacker measures
+has settled. The attacker measures
 the total static power with the key fixed and random known nonces, and has a
 profiling device of the same design with known keys.
 
@@ -155,6 +168,14 @@ logic flavour), $9.6\times$ in LVT and $97\times$ in SLVT. All four flavours
 of a cell share function, pins and footprint, so a Vt assignment changes
 neither the logic nor the area. All results use the typical corner (TT,
 0.70\,V, 25\,\textdegree C).
+
+These traces are idealised: the exact simulated leakage of one state, with no
+measurement noise, temperature drift, process variation, wires or package
+effects, and either no
+added noise or Gaussian noise of 2000\,pW on a total of about 500\,nW. The
+attacker is profiled. Absolute trace counts are therefore far below what a
+measurement would need; only ratios between designs, which share every
+modelling assumption, are meaningful.
 
 %======================================================================
 \section{Method}
@@ -182,16 +203,17 @@ load. With every cell in one flavour, the minimum clock period ranges from
 SLVT). Useful clock periods lie in this window: above it every cell can be
 SRAM, below it no assignment meets timing. We evaluate 260, 300 and 360\,ps.
 
-\subsection{Cell states and the key-dependent signal}
+\subsection{Cell states and the security costs}
 
 A Vt flavour does not change logic values, so one gate-level evaluation gives
 every cell's state for every execution, whatever the assignment. A vectorised
-evaluator propagates the attack-point state through the netlist in
-topological order; it reproduces the reference model's state before and after
-round 1 for random keys and nonces, and no cell ever enters a state the
+evaluator propagates the state through the netlist in
+topological order; it reproduces the reference model's state in every cycle
+from 2 to 14 for random keys and nonces, and no cell ever enters a state the
 library marks as impossible.
 
-For key $k$, column $j$ and nonce class $c\in\{0,\dots,3\}$ (the column's two
+\emph{Per-column signal.} For key $k$, column $j$ and nonce class
+$c\in\{0,\dots,3\}$ (the column's two
 nonce bits), let $S(k,j,c)$ be the mean total leakage over executions in that
 class. Since the column's output is a one-to-one function of $c$ for a fixed
 key, the exploitable signal of column $j$ is the variance of these means over
@@ -211,8 +233,9 @@ flip-flops holding the nonce, and looks the same under every key hypothesis.
 We therefore also report a second metric, \textit{key}: per column, the
 interaction term of a two-way decomposition of the mean leakage over key class
 and nonce class, which keeps only the part that depends on both. Both metrics
-are always reported; the optimiser uses \textit{var}. \todo{Confirm: optimise
-\textit{var}, report both.}
+are always reported. The designs called security-driven in
+Tables~\ref{tab:signal} and~\ref{tab:attack} optimise \textit{var}; one
+further design optimises \textit{key}, and the costs below optimise neither.
 
 $S$ is a sum over cells, and every cell's class-mean leakage in each of the
 four flavours is precomputed (8 keys $\times$ 4096 nonces; keys balanced so
@@ -226,6 +249,17 @@ therefore computed on a held-out data set (another seed) with an unbiased
 split-half estimator. The optimiser itself uses the plain estimator: the
 unbiased one is not bounded below, and an optimiser drives it to large
 negative values by fitting the sampling noise.
+
+\emph{Whole-trace variance.} Each cell depends on at most three S-box
+columns, and (\ref{eq:var}) averages over all but one, so it cannot see
+leakage that depends on several columns together; an XOR of bits from two
+columns has zero per-column signal. The \emph{whole-trace} cost is the
+variance of the total static power over random nonces, key fixed, averaged
+over 8 keys $\times$ 4096 nonces. It counts every data dependence. A swap
+adding $D$ to the total $S$ changes it by $2\operatorname{Cov}(S,D)+
+\operatorname{Var}(D)$, again exact and without re-simulation. The
+\emph{multi-cycle} cost sums the whole-trace variance of cycles 2 and 3, from
+the same keys and nonces.
 
 \subsection{Greedy Vt assignment}
 
@@ -247,11 +281,11 @@ are still met. Passes repeat until none succeeds. The result is verified in a
 fresh OpenSTA process loaded only with the final assignment.
 
 The \emph{timing-driven baseline} uses total leakage as the cost (each cell's
-leakage averaged over its states). The \emph{security-driven} assignment uses
-the signal (\ref{eq:var}). A \emph{low-power} variant adds total leakage:
-$\mathit{cost} = \mathit{var}/\mathit{var}_\text{RVT} + w\cdot P_\text{leak}$,
-with the signal normalised to an all-RVT design, $P_\text{leak}$ in pW and
-$w=10^{-6}$ unless stated. A run takes 2--7 minutes.
+leakage averaged over its states). The \emph{security-driven} assignments
+use one of the security costs $C$. A \emph{low-power} variant adds total
+leakage: $\mathit{cost} = C/C_\text{RVT} + w\cdot P_\text{leak}$, with $C$
+normalised to its value for an all-RVT design (at cycle~2 for the multi-cycle
+cost), $P_\text{leak}$ in pW and $w=10^{-6}$ unless stated. A run takes 2--10 minutes.
 
 \subsection{LiCSPA reimplementation}
 
@@ -308,15 +342,16 @@ assignment at four leakage weights $w$, the timing-driven baseline and the
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth,trim={0 0 0 24bp},clip]{figures/fig_success_curves.pdf}
-\caption{Per-column success rate of the template attack against the number of
-traces, 20 keys, no added noise. Chance is 0.25.}
+\caption{Per-column success rate of the one-column template attack against
+the number of traces, 20 keys, no added noise. Chance is 0.25.}
 \label{fig:success}
 \end{figure*}
 
 \begin{table*}[t]
-\caption{Template attack, no added noise: traces for a given per-column
-success rate, with 90\% bootstrap interval over 20 keys and ratio to the
-baseline at the same period. $>$400k: not reached with 400\,000 traces.}
+\caption{One-column template attack at cycle~2, no added noise: traces for a
+given per-column success rate, with 90\% bootstrap interval over 20 keys and
+ratio to the baseline at the same period. $>$400k: not reached with 400\,000
+traces.}
 \label{tab:attack}
 \centering
 \scriptsize
@@ -346,39 +381,80 @@ Clock & Design & SNR & $N$ for 50\% & $N$ for 80\% & $N$ for 90\% & Success at 4
 \end{tabular}
 \end{table*}
 
+\begin{table*}[t]
+\caption{All security costs at 300\,ps. Whole-trace variance relative to the
+baseline at cycle~2 and over cycles 3--14; traces for 50\,/\,80\,/\,90\%
+per-column success of the one-column and three-column template attacks at
+cycle~2, no added noise, with the ratio to the baseline at 90\% (at 50\% for
+\textit{key} and 32k, one-column). \textit{var}: the security-driven designs
+of Tables~\ref{tab:signal}--\ref{tab:attack}. Low power: $w=10^{-6}$; 32k: trained on
+\num{32768} instead of 4096 nonces.}
+\label{tab:mc}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrlrlrr@{}}
+\toprule
+ & & \multicolumn{2}{c}{Whole-trace var.} & \multicolumn{2}{c}{One-column attack} & \multicolumn{2}{c}{Three-column attack} & Full keys\\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Cost & Leak. (nW) & cycle 2 & cycles 3--14 & $N$ 50\,/\,80\,/\,90\% & ratio & $N$ 50\,/\,80\,/\,90\% & ratio & at 400k\\
+\midrule
+Timing-driven baseline & 514 & 1.00 & 1.00 & 198\,/\,\num{2291}\,/\,\num{6792} & -- & 198\,/\,\num{1013}\,/\,\num{3006} & -- & 18/20\\
+\textit{var} & 2190 & 0.86 & 28.5--30.0 & \num{3944}\,/\,\num{59710}\,/\,$>$400k & $>$59$\times$ & 448\,/\,\num{2291}\,/\,\num{5176} & 1.7$\times$ & 16/20\\
+\textit{var}, 32k & 2155 & 1.28 & 23.4--24.5 & \num{8913}\,/\,$>$400k\,/\,$>$400k & 45$\times$ & 341\,/\,\num{1330}\,/\,\num{2291} & 0.76$\times$ & 20/20\\
+\textit{var}, low power & 726 & 0.82 & 2.70--2.83 & \num{3006}\,/\,\num{78352}\,/\,$>$400k & $>$59$\times$ & 448\,/\,\num{2291}\,/\,\num{6792} & 2.3$\times$ & 13/20\\
+\textit{key} & 2140 & 1.05 & 25.0--26.4 & \num{11696}\,/\,$>$400k\,/\,$>$400k & 59$\times$ & 448\,/\,\num{2291}\,/\,\num{5176} & 1.7$\times$ & 12/20\\
+Whole-trace & 1992 & 0.49 & 26.2--27.7 & 341\,/\,\num{6792}\,/\,\num{34677} & 5.1$\times$ & 198\,/\,\num{1745}\,/\,\num{5176} & 1.7$\times$ & 20/20\\
+Whole-trace, low power & 742 & 0.44 & 5.00--5.18 & 260\,/\,\num{5176}\,/\,\num{34677} & 5.1$\times$ & 198\,/\,\num{2291}\,/\,\num{5176} & 1.7$\times$ & 6/20\\
+Multi-cycle & 997 & 0.52 & 0.51--0.53 & 260\,/\,\num{5176}\,/\,\num{20139} & 3.0$\times$ & 198\,/\,\num{1745}\,/\,\num{3944} & 1.3$\times$ & 20/20\\
+Multi-cycle, low power & 782 & 0.54 & 0.52--0.53 & 341\,/\,\num{5176}\,/\,\num{34677} & 5.1$\times$ & 198\,/\,\num{1745}\,/\,\num{3944} & 1.3$\times$ & 17/20\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
 %======================================================================
 \section{Evaluation Setup}
 
 For each design, we simulate 20 random keys $\times$ 400\,000 random nonces;
 all designs see identical keys and nonces. Traces are noise-free unless
-stated; noise, where added, is Gaussian. Per column, the attacker ranks the
-four hypotheses for its two key bits.
+stated; noise, where added, is Gaussian.
 
 \emph{Correlation power analysis (CPA)}~\cite{brier2004} correlates the traces
 with the Hamming weight of the predicted S-box output.
 
-\emph{Template attack}~\cite{chari2002}. On the profiling device (8 keys
+\emph{One-column template attack}~\cite{chari2002}. Per column, the attacker
+ranks the four hypotheses for its two key bits. On the profiling device (8 keys
 $\times$ 131\,072 nonces, its own seed), the attacker estimates the mean
 leakage $m_j(h,c)$ for every key class $h$ and nonce class $c$ of every
 column. A hypothesis $h$ is scored by $\sum_c n_c\,(\bar t_c - m_j(h,c))^2$,
 where $\bar t_c$ is the mean of the $n_c$ attack traces in class $c$, both
-sides centred to remove a constant offset between devices. For a univariate
-Gaussian template with pooled noise variance $\sigma^2$, the log-likelihood
-of the traces is $-\sum_i (t_i-m_j(h,c_i))^2/2\sigma^2$, which differs from
-this score only by a term independent of $h$, so the two rank hypotheses
-identically.
+sides centred to remove a constant offset between devices. This ranks
+hypotheses exactly as a univariate Gaussian template with pooled noise
+variance does.
+
+\emph{Three-column template attack.} The same score over the 320 column
+triples $\{j, j+a, j+b\}$ that the linear layer combines: 64 hypotheses (the
+triple's six key bits) and 64 nonce classes per triple, profiled on 512 keys
+$\times$ 32\,768 nonces with each key's mean removed. Each column lies in 15
+triples; its two key bits are chosen by adding, over those triples, the best
+score consistent with each key class.
+
+\emph{TVLA.} Fixed-versus-random Welch $t$-test, key fixed, one fixed nonce
+per key, 20 keys $\times$ 200\,000 traces per group, threshold
+$|t|>4.5$~\cite{goodwill2011}.
 
 We report the per-column success rate (the fraction of the 64 two-bit guesses
-that are correct, averaged over keys), the traces $N$ needed for 50, 80 and
-90\% per-column success with a 90\% bootstrap interval over the 20 keys, and
-the per-column SNR. $N$ is read from a 40-point logarithmic grid between 10
-and 400\,000 traces (about 31\% per step).
+that are correct, averaged over keys); every success rate in this report is
+per column unless it says full key. We give the traces $N$ needed for 50, 80
+and 90\% per-column success with a 90\% bootstrap interval over the 20 keys,
+and the per-column SNR. $N$ is read from a 40-point logarithmic grid between
+10 and 400\,000 traces (about 31\% per step), so a ratio of $1.3\times$ is one
+grid step.
 
 %======================================================================
 \section{Results}
 
 \subsection{Signal and power}
-
 
 Table~\ref{tab:signal} shows the signal and total leakage of each design. All
 meet setup and hold timing (hold slack at least 42.8\,ps). Optimising for the
@@ -400,41 +476,98 @@ baseline's. Fig.~\ref{fig:pareto} shows the trade-off at 300\,ps: the curve
 has a sharp knee at $w=10^{-6}$, and even $w=10^{-4}$, at 2\% more leakage
 than the baseline, cuts the signal $2.9\times$.
 
+\subsection{One-column attack}
 
-\subsection{Key recovery}
-
-
-Fig.~\ref{fig:success} and Table~\ref{tab:attack} give the template attack
-results. At 300\,ps the security-driven assignments raise the traces needed
+Fig.~\ref{fig:success} and Table~\ref{tab:attack} give the results of the
+one-column template attack, the attack that \textit{var} targets. At 300\,ps
+the security-driven assignments raise the traces needed
 $15$--$34\times$ at 50\% and 80\% per-column success, and beyond the 400\,000
-available at 90\% (more than $59\times$). Comparing the most favourable end of
-the baseline's interval with the least favourable end of the security
-design's, the factor at 50\% stays above $11\times$ ($8.8\times$ for the
-low-power design). At 260\,ps the attack does not reach 80\% against either
-security-driven design within 400\,000 traces, whereas the baseline needs
-about 3000. At 360\,ps the gain is $2.3\times$ at 50\%, $3.0\times$ at 80\%
-and $5$--$7\times$ at 90\%, consistent with the small signal reduction there.
-
-Three independent measures agree at 300\,ps: the signal falls $26\times$, the
-per-column SNR $22\times$ ($18\times$ for the low-power design), and the
-traces for 50--80\% success rise $15$--$34\times$. The low-power designs are
-statistically indistinguishable from the signal-only ones: their intervals
-overlap at every period and success level.
-
-\emph{Measurement noise.} At 300\,ps, Gaussian noise of $\sigma=500$\,pW
-changes almost nothing, and $\sigma=2000$\,pW roughly doubles the traces for
-every design without changing the ratios (baseline 448 and 3944 at 50\% and
-80\%; security-driven 8913 and \num{102814}, still $20\times$ and $26\times$).
-The leakage of the 63 columns not under attack already varies by about 2\,nW
-between traces and acts as noise of that size.
+available at 90\% (more than $59\times$). At 260\,ps the attack does not
+reach 80\% against either security-driven design within 400\,000 traces,
+whereas the baseline needs about 3000. At 360\,ps the gain is $2.3\times$ at
+50\%, $3.0\times$ at 80\% and $5$--$7\times$ at 90\%, consistent with the
+small signal reduction there. The low-power designs are statistically
+indistinguishable from the signal-only ones: their intervals overlap at every
+period and success level. Gaussian noise of $\sigma=2000$\,pW roughly doubles
+the traces for every design at 300\,ps without changing the ratios.
 
 \emph{CPA.} With the Hamming-weight model, per-column success after 400\,000
-traces at 300\,ps is only 0.39 for the baseline and 0.27 for the
-security-driven design, against 0.25 for guessing: the static leakage of
-these cells does not follow the Hamming weight of the S-box output. Neither
-design is broken by CPA within 400\,000 traces, so the comparison rests on
-the template attack, the stronger and more realistic adversary for static
-power.
+traces at 300\,ps is only 0.39 (baseline) and 0.27 (security-driven), against
+0.25 for guessing: static leakage does not follow the Hamming weight.
+
+\subsection{What the per-column signal does not see}
+
+At 300\,ps the security-driven design cuts \textit{var} $26\times$ but the
+whole-trace variance only $1.17\times$ (\num{3.20e6} against
+\num{3.74e6}\,pW$^2$): most of the remaining variance depends on several
+columns together. The three-column attack targets exactly this part.
+Table~\ref{tab:mc} compares both attacks at 300\,ps on every security cost.
+
+The three-column attack beats the one-column attack on every design,
+including the baseline (90\% at 3006 traces instead of 6792). Against it, the
+low-power \textit{var} design needs 448\,/\,2291\,/\,6792 traces for
+50\,/\,80\,/\,90\%: $2.3\times$ the baseline at every level ($3.0\times$ with
+2000\,pW noise), instead of $15\times$ to more than $59\times$. With half the
+profile the attack on this design needs more traces (8913 at 90\%) while the
+baseline's 90\% count is unchanged, so a larger profile would likely lower the
+$2.3\times$; it is an upper estimate. The design optimised for \textit{key}
+is the hardest for the one-column attack (50\% at \num{11696} traces,
+$59\times$) but is no better against three columns ($1.7\times$ at 90\%).
+
+The whole-trace cost halves the whole-trace variance at cycle~2 (0.44--0.49
+of the baseline), yet gives only $1.7\times$ against the three-column attack
+and $5.1\times$ against the one-column attack at 90\%. The low-power
+\textit{var} design, with almost twice the whole-trace variance, is at
+least as hard to attack. Total variance therefore predicts the cost of this
+attack poorly; why is an open question.
+
+\emph{Full keys.} The three-column attack recovers the full key for 18 of the
+20 baseline keys at 400\,000 traces, and for 6 to 20 of 20 for the security
+designs. These counts are erratic, since one wrong column fails a key, and do
+not rank the designs, but no design withstands a full-key attack at this
+trace count.
+
+\emph{TVLA.} At 260 and 300\,ps every Vt design fails within a median of 21
+to 187 traces per group, with or without noise, and the differences between
+designs are within the scatter between keys. Only the clock period matters:
+at 360\,ps with 2000\,pW noise they need 2668--\num{11576} traces.
+
+\subsection{Leakage in later cycles}
+
+Fig.~\ref{fig:cycles} shows the whole-trace variance in each cycle an
+attacker can stop in. From cycle~3 on every cycle looks alike, and every
+single-cycle design leaks more than the baseline: $2.7\times$ (low-power
+\textit{var}) to $30\times$ (\textit{var}). The reason is 376 cells that are
+constant at cycle~2 for a fixed key but switch at cycle~3. Both single-cycle
+costs measure variation within a key, so these cells cost nothing, and the
+optimiser made many of them SLVT to buy slack (244 in the \textit{var}
+design, against 11 in the baseline). The leakage weight discourages needless
+SLVT, which is why the low-power variants suffer less.
+
+Our attacks cannot use this displaced leakage. At cycle~3 the one-column
+attack stays at chance on the four designs tried, and the three-column
+attack stalls at 0.47--0.67 per-column success on the single-cycle security designs (baseline
+0.95, needing \num{20139} traces for 90\%, $6.7\times$ its cycle-2 count).
+Cycle~2 remains the attacker's best cycle for every design attacked at both
+cycles, so for these the cycle-2 ratios of Table~\ref{tab:mc} are the overall
+result against this attacker. A stronger attack, or TVLA, could still find the extra leakage.
+
+The multi-cycle cost removes the displacement: both its designs stay at
+0.51--0.54 of the baseline's whole-trace variance in all 13 cycles, at 997
+and 782\,nW ($1.52\times$ the baseline for the low-power one), and score
+1.03--1.08 times their training value on held-out data. Against the attacks
+we have, though, they buy little: at cycle~2 the three-column attack needs
+198\,/\,1745\,/\,3944 traces ($1.3\times$ at 90\%), fewer than for any
+other security design except the 32k one.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_cycles.pdf}
+\caption{Whole-trace variance (key fixed, over random nonces) in each cycle
+in which the attacker can stop the clock, 300\,ps designs, log scale. Costs
+built for cycle~2 move leakage into cycles 3--14.}
+\label{fig:cycles}
+\end{figure}
 
 \subsection{LiCSPA}
 
@@ -446,86 +579,79 @@ area, but every one has a larger signal than the baseline (best $1.4\times$,
 mean $3.6$--$4.5\times$; Fig.~\ref{fig:pareto}), and the best gives no
 protection ($1.0$--$1.3\times$). To close timing around the multiplexers the
 optimiser needs 460--682 LVT cells instead of the baseline's 359, and these
-leak more key-dependent signal than the randomised flip-flops hide. At equal
-power (721 against \SI{726}{\nano\watt}), our low-power design reduces the
-signal $26\times$ at no area cost; LiCSPA increases it $1.4\times$ at
-$+8\%$ area.
+leak more key-dependent signal than the randomised flip-flops hide.
 
 At 360\,ps the extra fast cells are no longer needed and LiCSPA becomes
 effective: $8.8\times$ at 50\% and $15\times$ at 80\%, better than our
 assignments at this period, at $+7.8\%$ area and $2.0\times$ the baseline's
 leakage. Its \textit{var} is still $2.1\times$ the baseline's, but its SNR is
-$4.1\times$ lower. LiCSPA works mainly by adding noise: the idle flip-flop of
-each pair holds a value unrelated to the current data, and the random
-selection makes each protected bit's leakage vary between executions. Our
-signal counts only how the mean leakage changes with the data, so it cannot
-capture this effect.
-
-The injected noise comes from 48 LVT flip-flops in random states and is
-roughly fixed, whereas the background it must hide depends on how fast the
-rest of the design is. Dividing the signal ratio by the SNR ratio, LiCSPA's
-noise relative to the baseline's is about $1.8\times$ at 300\,ps but
-$8.6\times$ at 360\,ps, where the rest of the core is mostly SRAM and leaks
-only 143\,nW in total. The same randomisation therefore dominates only when
-the rest of the core leaks little. At 360\,ps our method is also near its limit:
-the baseline's signal is within $2.6\times$ of the all-SRAM floor, while
-LiCSPA acts on the noise, which has no such floor.
+$4.1\times$ lower: LiCSPA works mainly by adding noise, which our signal
+cannot capture. Its noise, from 48 LVT flip-flops in random states, is
+roughly fixed, so it dominates only when the rest of the core leaks little.
 
 %======================================================================
 \section{Discussion and Limitations}
 
-\emph{Full-key recovery.} The proposal targeted traces for 90\% full-key
-recovery. No design reaches it within 400\,000 traces, not even the baseline
-(4 of 20 keys at 300\,ps; none for the security-driven designs), so the
-ratio is undefined. Full-key success requires every column to be right: with
-per-column success $p$ it is about $p^{64}$, and 90\% needs $p\approx0.998$.
-Per-column success saturates below one because the linear layer mixes three
-columns: cells after it leak according to neighbouring columns' key bits,
-which a per-column profile averages over. An attacker left with one or two
-uncertain columns can enumerate them (16 candidates for two columns), so the
-per-column figures understate a real attack but compare designs fairly. We
-therefore state our result per column. \todo{Agree the claim wording.}
+\emph{Each cost moves leakage to where it does not look.} The per-column
+signal moved it into combinations of columns, and both single-cycle costs
+moved it into later cycles. Optimising harder makes this worse: retrained on
+\num{32768} instead of 4096 nonces, the \textit{var} design's held-out signal
+falls a further $1.7\times$ and the one-column attack needs $45\times$ the
+baseline's traces at 50\%, but its whole-trace variance becomes
+$1.28\times$ the baseline's at cycle~2 and $23$--$25\times$ in cycles 3--14,
+and the three-column attack breaks it with fewer traces than the baseline
+(2291 against 3006 at 90\%; Table~\ref{tab:mc}).
+The 4096-nonce training also overfits: the reported design's \textit{var} is
+\num{29053}\,pW$^2$ on its training data but \num{96641}\,pW$^2$ on the
+held-out data of Table~\ref{tab:signal} ($3.3\times$).
 
-\emph{Simulated traces.} Leakage comes from the library's per-state tables at
-one corner, without process or temperature variation, wires or package
-effects. Absolute trace counts would differ on silicon; comparisons between
-designs, which share every modelling assumption, are the meaningful result.
+\emph{The claim.} The proposal targeted at least $3\times$ more traces for
+90\% full-key recovery under CPA and template attacks. CPA fails on every
+design, and full-key success is erratic. Against the strongest attack we
+built, the best Vt assignment needs $2.3\times$ the baseline's traces
+($3.0\times$ with 2000\,pW noise), and the true figure may be lower. Vt
+assignment can set how much leaks, within about $2\times$ at this period
+(timing needs fast cells, and they leak in every cycle), but not what leaks.
+Larger gains need changes to the leakage itself: leakage-balanced cells such
+as LiCSPA's pairs, or masking.
 
-\emph{Signal versus noise.} Our cost reduces the signal; LiCSPA masks it with
-noise. At 360\,ps, where the signal has little room to fall, the noise-based
-defence wins. An SNR-based cost, or LiCSPA's flip-flop pairs combined with a
-security-driven assignment of the other cells, could capture both.
-
-\emph{Scope.} The optimisation is greedy; one attack point and the typical
-corner were evaluated; 20 keys per design resolve trace counts to one grid
-step. We did not perform TVLA, which the proposal listed, or a joint
-multi-column attack, which would measure full-key recovery directly.
-\todo{TVLA: drop or keep as future work.}
+\emph{Scope.} The optimisation is greedy; only the typical corner was
+evaluated; the three-column attack, the whole-trace and multi-cycle costs and
+the cycle scan were run at 300\,ps only; 20 keys per design resolve trace
+counts to one grid step. The low-power and 260 and 360\,ps designs were not
+retrained on more nonces.
 
 %======================================================================
 \section{Conclusion}
 
-Choosing the Vt flavour of every cell for security instead of power alone,
-under the same clock period and with no extra area, reduces the key-dependent
-static leakage of an Ascon-AEAD128 core in ASAP7 by $2.6$--$26\times$. Against
-a profiled template attacker this raises the traces for 50\% per-column key
-recovery $2.3$--$15\times$ and for 80\% by $3\times$ to more than $133\times$,
-at $11$--$41\%$ more static power. The gain is largest in the middle of the
-timing window, where timing leaves the most freedom. A flip-flop-based
-countermeasure, LiCSPA, can fail timing or even increase the signal at tight
-clock periods, but outperforms Vt assignment at relaxed ones, which suggests
-combining the two.
+Choosing the Vt flavour of every cell for security, under the same clock
+period and with no extra area, cuts the per-column static-power signal of an
+Ascon-AEAD128 core in ASAP7 by up to $26\times$ and makes a one-column
+template attack $15$--$34\times$ harder at 300\,ps. Against a three-column
+template attack, however, the best design is only $2.3\times$ harder, and
+every single-cycle cost pushes leakage into the cycles it does not measure. A
+cost over two cycles keeps the leakage below the baseline's in every cycle
+but buys only $1.3$--$2.3\times$ against that attack. Vt assignment alone is
+therefore worth about $2\times$; it should be combined with countermeasures
+that change what leaks, such as LiCSPA, which outperforms it at relaxed clock
+periods but fails timing or increases the signal at tight ones.
 
-\section*{Contributions and AI Use}
+\section*{Author Contributions}
 
 A.\,P.\,John: Ascon RTL and verification flow, synthesis and timing, the
-greedy Vt optimiser. A.\,Kumar: reference model review, netlist evaluator,
-signal scoring and security cost, LiCSPA, traces and attacks, figures. Code,
-netlists and results are at \url{https://github.com/ankushpjohn/crypto-vt-sca}.
-Claude (Anthropic) was used to assist with code, analysis and drafting; all
-content was verified by the authors. \todo{Check against the course's AI
-statement rules; confirm the split of work; confirm the repository may be
-linked.}
+greedy Vt optimiser, the whole-trace and multi-cycle costs, TVLA and the
+three-column attack. A.\,Kumar: reference model review, netlist evaluator,
+signal scoring, the \textit{var} and \textit{key} costs, LiCSPA, traces and
+attacks, the any-cycle evaluator, figures. Code, netlists and results are at
+\url{https://github.com/ankushpjohn/crypto-vt-sca}.
+
+\section*{AI Usage Statement}
+
+Claude Code (Anthropic) was used to write and debug code (the whole-trace and
+multi-cycle costs, TVLA, the three-column attack, figure scripts), to run and
+analyse experiments, to check references, and to draft and revise this
+report. All code was reviewed, every number was checked against our result
+files, and the text was revised by the authors.
 
 \begin{thebibliography}{00}
 \bibitem{moradi2014} A.~Moradi, ``Side-channel leakage through static
@@ -561,6 +687,9 @@ unified framework for the analysis of side-channel key recovery attacks,'' in
 \bibitem{mangard2004} S.~Mangard, ``Hardware countermeasures against DPA---A
 statistical analysis of their effectiveness,'' in \emph{CT-RSA}, 2004,
 pp.~222--235.
+\bibitem{goodwill2011} G.~Goodwill, B.~Jun, J.~Jaffe, and P.~Rohatgi, ``A
+testing methodology for side-channel resistance validation,'' in \emph{NIST
+Non-Invasive Attack Testing Workshop}, 2011.
 \bibitem{brier2004} E.~Brier, C.~Clavier, and F.~Olivier, ``Correlation power
 analysis with a leakage model,'' in \emph{CHES}, 2004, pp.~16--29.
 \bibitem{chari2002} S.~Chari, J.~R.~Rao, and P.~Rohatgi, ``Template

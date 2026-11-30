@@ -12,10 +12,13 @@ Reads (whatever exists; missing files are skipped with a note):
                                     falls back to results/pareto_300ps.json for 300 ps
   results/licspa/*_cfg*.json        every LiCSPA configuration (area, timing, held-out scores)
   results/licspa/licspa_<p>ps_timing_failures.txt
+  results/cycles/scan_300ps.json    whole-trace variance per cycle (eval/cycle_scan.py)
+  results/key/scan_300ps.json       the same for the key and multi-cycle designs
 
 Writes to results/figures/:
   fig_success_curves.{png,pdf}   per-column success vs traces, one panel per clock period
   fig_signal_vs_power.{png,pdf}  300 ps: signal vs total leakage for every design
+  fig_cycles.{png,pdf}           300 ps: whole-trace variance in every cycle 2-14
   summary.md                     all tables (headroom, attack, noise, LiCSPA sweep, HW attack)
 
 Only the standard library, NumPy and matplotlib (Ubuntu: sudo apt install python3-matplotlib).
@@ -265,6 +268,68 @@ def fig_signal_power(scores, lic, notes, p=300):
 
 
 # --------------------------------------------------------------------------
+# Figure: whole-trace variance in every cycle at 300 ps (Fig. 4 in the report)
+# --------------------------------------------------------------------------
+
+CYCLE_SCANS = (RES / "cycles" / "scan_300ps.json", RES / "key" / "scan_300ps.json")
+CYCLE_SERIES = [
+    # design,                             label,                    colour,    linestyle, marker
+    ("leakage_300ps",                     "Timing-driven baseline", "#2a78d6", "-",  "o"),
+    ("security_var_300ps",                "var",                    "#eb6834", "-",  None),
+    ("security_var_300ps_lw1e-6",         "var, low power",         "#eb6834", "--", None),
+    ("security_key_300ps",                "key",                    INK2,      ":",  None),
+    ("security_whole_300ps",              "Whole-trace",            "#8a5cd6", "-",  None),
+    ("security_whole_300ps_lw1e-6",       "Whole-trace, low power", "#8a5cd6", "--", None),
+    ("security_whole_c23_300ps",          "Multi-cycle",            "#1baf7a", "-",  None),
+    ("security_whole_c23_300ps_lw1e-6",   "Multi-cycle, low power", "#1baf7a", "--", None),
+]
+
+
+def fig_cycles(notes):
+    """Whole-trace variance (eval/cycle_scan.py, 8 keys x 4096 nonces, seed 7) per cycle 2-14."""
+    scans = [d for d in (load(p) for p in CYCLE_SCANS) if d is not None]
+    if not scans:
+        notes_add(notes, "fig_cycles: no cycle scan found; figure skipped")
+        return
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import FixedFormatter, FixedLocator
+
+    plt.rcParams.update({"font.size": 8, "axes.edgecolor": INK2, "axes.labelcolor": INK,
+                         "xtick.color": INK2, "ytick.color": INK2})
+    fig, ax = plt.subplots(figsize=(3.5, 2.1))
+    ax.set_yscale("log")
+    ax.grid(True, which="major", color=GRID, linewidth=0.6)
+    ax.set_axisbelow(True)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    for name, label, colour, ls, mk in CYCLE_SERIES:
+        scan = next((d for d in scans if name in d["designs"]), None)
+        if scan is None:
+            notes_add(notes, f"fig_cycles: {name} not in any cycle scan; left out")
+            continue
+        cyc = sorted(int(c) for c in scan["cycles"])
+        y = [scan["cycles"][str(c)][name]["whole_pw2"] / 1e6 for c in cyc]
+        ax.plot(cyc, y, color=colour, linestyle=ls, linewidth=2.2 if mk else 1.4,
+                marker=mk, markersize=3.5, label=label, zorder=4 if mk else 3)
+    ax.set_ylim(1, 400)
+    ax.yaxis.set_major_locator(FixedLocator([1, 10, 100]))
+    ax.yaxis.set_major_formatter(FixedFormatter(["1", "10", "100"]))
+    ax.set_xlim(1.6, 14.4)
+    ax.set_xticks(range(2, 15))
+    ax.set_xlabel("Cycle in which the clock is stopped")
+    ax.set_ylabel("Whole-trace variance (10$^6$ pW$^2$)")
+    handles, labels = ax.get_legend_handles_labels()
+    fig.legend(handles, labels, frameon=False, fontsize=6.5, ncol=2, loc="lower center",
+               bbox_to_anchor=(0.5, 1.0), handlelength=2.6, columnspacing=1.2)
+    fig.tight_layout()
+    for ext in ("png", "pdf"):
+        fig.savefig(OUT / f"fig_cycles.{ext}", dpi=200, facecolor="white", bbox_inches="tight")
+    plt.close(fig)
+
+
+# --------------------------------------------------------------------------
 # Tables
 # --------------------------------------------------------------------------
 
@@ -388,6 +453,7 @@ def main() -> int:
 
     fig_success(att, failures, notes)
     fig_signal_power(scores, lic, notes)
+    fig_cycles(notes)
 
     lic_fail = {p: n for p, n in failures.items()}
     grid = next((r[2] for row in att.values() for r in row.values()), [10, 13])
@@ -417,7 +483,7 @@ def main() -> int:
     (OUT / "summary.md").write_text("\n".join(md), encoding="utf-8")
     print("\n".join(md))
     print(f"\nwrote {OUT.relative_to(ROOT)}/: fig_success_curves.png/.pdf, "
-          f"fig_signal_vs_power.png/.pdf, summary.md")
+          f"fig_signal_vs_power.png/.pdf, fig_cycles.png/.pdf, summary.md")
     return 0
 
 
