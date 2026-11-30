@@ -63,7 +63,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "eval"))
 sys.path.insert(0, str(ROOT / "model"))
 
-from netlist_eval import Core, random_words, words_to_bits   # noqa: E402
+from netlist_eval import Core, point_arg, random_words, words_to_bits   # noqa: E402
 
 METRICS = ("var", "key")
 
@@ -116,9 +116,9 @@ class SignalData:
                 hi = min(nonces, lo + chunk)
                 m = hi - lo
                 run = core.run(np.full(m, self.key0[k]), np.full(m, self.key1[k]), n0[lo:hi], n1[lo:hi],
-                               clk_level=clk_level, inputs=inputs, secondary=(point == "secondary"),
+                               clk_level=clk_level, inputs=inputs, point=point,
                                seed=seed * 1000003 + k * 1009 + lo)
-                states = run.states if point == "primary" else core.states_of(run.nets_next)
+                states = run.states
                 cls = 2 * words_to_bits(n0[lo:hi]).astype(np.int64) + words_to_bits(n1[lo:hi])  # (m, 64)
                 half = np.arange(lo, hi) % 2                                                    # A/B halves
                 # Row (h, j, c) collects executions of half h with class c in column j.
@@ -266,7 +266,8 @@ def main() -> int:
                     "different one from the optimiser's)")
     ap.add_argument("--clk", type=int, default=0, choices=(0, 1))
     ap.add_argument("--inputs", default="hold", choices=("hold", "zero", "random"))
-    ap.add_argument("--point", default="primary", choices=("primary", "secondary"))
+    ap.add_argument("--point", default="primary", type=point_arg,
+                    help="attack cycle: primary (= 2), secondary (= 3) or a number 2..14")
     ap.add_argument("--netlist", default="build/ascon_core.v",
                     help="netlist the assignment files belong to (LiCSPA: its own netlist)")
     ap.add_argument("--json", help="also write the scores to this file")

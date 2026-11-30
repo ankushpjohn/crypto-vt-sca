@@ -28,7 +28,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "eval"))
 
-from netlist_eval import Core, random_words                      # noqa: E402
+from netlist_eval import Core, point_arg, random_words           # noqa: E402
 
 
 def make_core(netlist="build/ascon_core.v", random_ports=None) -> Core:
@@ -70,9 +70,9 @@ def generate(core, fidx_list, experiments, traces, seed, clk=0, inputs="hold",
             sl = slice(s, min(N, s + chunk))
             n = sl.stop - sl.start
             run = core.run(np.full(n, key0[e]), np.full(n, key1[e]), nonce0[e, sl], nonce1[e, sl],
-                           clk_level=clk, inputs=inputs, secondary=(point == "secondary"),
+                           clk_level=clk, inputs=inputs, point=point,
                            seed=seed * 7919 + e * 131 + s)
-            st = run.states if point == "primary" else core.states_of(run.nets_next)
+            st = run.states
             for a, fidx in enumerate(fidx_list):
                 out[a, e, sl] = core.lut[fidx, cols, st].sum(axis=1)
         log(f"  experiment {e + 1}/{E} done ({time.time() - t0:.0f} s)")
@@ -89,7 +89,8 @@ def main() -> int:
     ap.add_argument("--seed", type=int, default=2026)
     ap.add_argument("--clk", type=int, default=0, choices=(0, 1))
     ap.add_argument("--inputs", default="hold", choices=("hold", "zero", "random"))
-    ap.add_argument("--point", default="primary", choices=("primary", "secondary"))
+    ap.add_argument("--point", default="primary", type=point_arg,
+                    help="attack cycle: primary (= 2), secondary (= 3) or a number 2..14")
     ap.add_argument("--netlist", default="build/ascon_core.v",
                     help="e.g. build/licspa/<tag>/licspa_core.v for a LiCSPA design")
     ap.add_argument("--random-ports", nargs="*", default=None,

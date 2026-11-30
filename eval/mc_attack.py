@@ -27,8 +27,8 @@ full-key success are reported too.
     python3 eval/mc_attack.py results/raw/traces_whole_300ps.npz --noise 0 2000 \\
         --json results/mc/mc_300ps.json
 
-The attack point (cycle 2 or 3) is taken from the trace file's settings. Only
-cycle 2 has been run so far. Results and the exact commands: results/mc/.
+The attack point (any cycle 2..14, see netlist_eval.cycle_of) is taken from the
+trace file's settings. Results and the exact commands: results/mc/.
 """
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "eval"))
 
 from cpa import bootstrap_n, traces_for                      # noqa: E402
-from netlist_eval import random_words, words_to_bits         # noqa: E402
+from netlist_eval import cycle_of, random_words, words_to_bits   # noqa: E402
 from traces import load_assignments, make_core               # noqa: E402
 
 ROT = ((19, 28), (61, 39), (1, 6), (10, 17), (7, 41))
@@ -80,9 +80,9 @@ def learn_templates(core, fidxs, keys, nonces, seed, chunk=8192, log=print, poin
             hi = min(nonces, lo + chunk)
             m = hi - lo
             run = core.run(np.full(m, k0s[k]), np.full(m, k1s[k]), n0[lo:hi], n1[lo:hi],
-                           clk_level=0, inputs="hold", secondary=(point == "secondary"),
+                           clk_level=0, inputs="hold", point=point,
                            seed=seed * 1000003 + k * 1009 + lo)
-            st = run.states if point == "primary" else core.states_of(run.nets_next)
+            st = run.states
             for a, fidx in enumerate(fidxs):
                 L[a, lo:hi] = core.lut[fidx, cols, st].sum(axis=1)
         L -= L.mean(axis=1, keepdims=True)                     # remove this key's own offset
@@ -175,7 +175,7 @@ def main() -> int:
     point = st.get("point", "primary")
     if st.get("clk", 0) != 0 or st.get("inputs", "hold") != "hold":
         raise ValueError("templates assume clk 0 and inputs held")
-    log(f"attack point: {point}")
+    log(f"attack point: {point} (cycle {cycle_of(point)})")
     log(f"{E} keys x {N} traces, {A} designs; profiling {args.profile_keys} keys x {args.profile_nonces} nonces")
     M, counts = learn_templates(core, fidxs, args.profile_keys, args.profile_nonces, args.profile_seed, log=log, point=point)
     pred = M - M.mean(axis=3, keepdims=True)                   # centred template rows, (A, 320, 64, 64)

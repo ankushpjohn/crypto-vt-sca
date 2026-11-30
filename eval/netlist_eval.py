@@ -59,6 +59,34 @@ sys.path.insert(0, str(ROOT / "model"))
 sys.path.insert(0, str(ROOT / "opt"))
 
 MASK64 = (1 << 64) - 1
+
+# Attack points. Cycle c counts clock cycles from reset (cycle 0) and start (cycle 1):
+# in cycle c the state register holds init_states(...)[c - 2], the state after c - 2
+# rounds, and the logic computes the next round. Cycle 14 holds the final state with
+# done high; from cycle 15 the free-running register applies a non-standard round,
+# which the reference model does not describe.
+FIRST_CYCLE, LAST_CYCLE = 2, 14
+POINT_ALIASES = {"primary": 2, "secondary": 3}
+
+
+def cycle_of(point) -> int:
+    """'primary' -> 2, 'secondary' -> 3, 7 or '7' -> 7. Raises outside 2..14."""
+    if isinstance(point, str) and point in POINT_ALIASES:
+        c = POINT_ALIASES[point]
+    else:
+        try:
+            c = int(point)
+        except (TypeError, ValueError):
+            raise ValueError(f"attack point must be primary, secondary or a cycle number, not {point!r}")
+    if not FIRST_CYCLE <= c <= LAST_CYCLE:
+        raise ValueError(f"attack cycle {c} outside {FIRST_CYCLE}..{LAST_CYCLE}")
+    return c
+
+
+def point_arg(text: str) -> str:
+    """argparse type for --point: checks the value, keeps it as given."""
+    cycle_of(text)
+    return text
 WORDS = ("x0", "x1", "x2", "x3", "x4")
 IN_WORDS = ("key0", "key1", "nonce0", "nonce1")
 
@@ -485,14 +513,18 @@ class Core:
         return bits_to_words(cols)
 
     def run(self, key0, key1, nonce0, nonce1, *, clk_level=0, inputs="hold",
-            secondary=False, seed=0) -> Run:
+            secondary=False, seed=0, point="primary") -> Run:
         """Evaluate the attack cycle(s) for N executions.
 
+        point      attack cycle: "primary" (= 2), "secondary" (= 3) or a cycle
+                   number 2..14 (see cycle_of). run.states and run.nets are that
+                   cycle's; with secondary=True, run.nets_next is the next cycle's.
         clk_level  logic level of the clock while it is stopped (CLK pin of the
                    flip-flops); it changes their leakage state.
-        inputs     what the key/nonce input ports carry in the attack cycle:
+        inputs     what the key/nonce input ports carry from cycle 2 on:
                    "hold" (still the key and nonce), "zero", or "random".
         """
+        c = cycle_of(point)
         key0, key1, nonce0, nonce1 = (np.asarray(a, dtype=np.uint64) for a in (key0, key1, nonce0, nonce1))
         n = len(key0)
         rng = np.random.default_rng(seed)
@@ -509,7 +541,9 @@ class Core:
         q = self._d_values(self._settle(self._inputs(n, 1, 0, 0, rnd, extra), q, n))
         # cycle 1: start with key and nonce
         q = self._d_values(self._settle(self._inputs(n, 0, 1, 0, load, extra), q, n))
-        # cycle 2: primary attack point
+        # cycles 2 .. c: one round per cycle (start and reset low)
+        for _ in range(FIRST_CYCLE, c):
+            q = self._d_values(self._settle(self._inputs(n, 0, 0, clk_level, attack_in, extra), q, n))
         vals = self._settle(self._inputs(n, 0, 0, clk_level, attack_in, extra), q, n)
         nets_next = None
         if secondary:
@@ -557,36 +591,52 @@ def random_words(rng, n):
     return rng.integers(0, 2**63, n, dtype=np.uint64) * np.uint64(2) + rng.integers(0, 2, n, dtype=np.uint64)
 
 
-def self_check(core: Core, n: int, seed: int) -> bool:
+def self_check(core: Core, n: int, seed: int, cycles=None) -> bool:
+    """Cycles 2 and 3 for both clock levels and all three input conventions, then
+    every cycle 2..14 (clock low, inputs held): x0..x4 must equal init_states[c - 2],
+    busy must be 1 up to cycle 13 and 0 at 14, done 0 up to 13 and 1 at 14, and no
+    cell may be in a state the library marks impossible."""
     from ascon_ref import init_states
     rng = np.random.default_rng(seed)
     k0, k1, n0, n1 = (random_words(rng, n) for _ in range(4))
-    # First three: official all-zero and all-one patterns, like the testbench.
+    # First two: the all-zero and all-one patterns, like the testbench.
     k0[0] = k1[0] = n0[0] = n1[0] = 0
     k0[1] = k1[1] = n0[1] = n1[1] = MASK64
+    exp = [init_states(int(a), int(b), int(c), int(d)) for a, b, c, d in zip(k0, k1, n0, n1)]
+    rvt = core.flavours.index("RVT")
+    cols = np.arange(len(core.instances))
+
+    def check(nets, states, c):
+        bad = 0
+        for w, name in enumerate(WORDS):
+            got = core.port_word(nets, name)
+            bad += int(np.sum(got != np.array([e[c - 2][w] for e in exp], dtype=np.uint64)))
+        busy = core.port_word(nets, "busy")
+        done = core.port_word(nets, "done")
+        ctrl = int(np.sum(busy != (1 if c <= 13 else 0)) + np.sum(done != (1 if c == 14 else 0)))
+        nan = int(np.isnan(core.lut[rvt, cols, states]).sum())
+        return bad, ctrl, nan
+
     ok = True
     for clk in (0, 1):
         for inputs in ("hold", "zero", "random"):
             t = time.time()
             run = core.run(k0, k1, n0, n1, clk_level=clk, inputs=inputs, secondary=True, seed=seed + 1)
             dt = time.time() - t
-            exp = [init_states(int(a), int(b), int(c), int(d)) for a, b, c, d in zip(k0, k1, n0, n1)]
-            bad0 = bad1 = 0
-            for w, name in enumerate(WORDS):
-                got0 = core.port_word(run.nets, name)
-                got1 = core.port_word(run.nets_next, name)
-                bad0 += int(np.sum(got0 != np.array([e[0][w] for e in exp], dtype=np.uint64)))
-                bad1 += int(np.sum(got1 != np.array([e[1][w] for e in exp], dtype=np.uint64)))
-            busy = core.port_word(run.nets, "busy")
-            done = core.port_word(run.nets, "done")
-            ctrl_bad = int(np.sum(busy != 1) + np.sum(done != 0))
-            nan = int(np.isnan(core.lut[core.flavours.index("RVT"),
-                                        np.arange(len(core.instances)), run.states]).sum())
-            this_ok = bad0 == bad1 == ctrl_bad == nan == 0
+            b2, c2, z2 = check(run.nets, run.states, 2)
+            b3, c3, z3 = check(run.nets_next, core.states_of(run.nets_next), 3)
+            this_ok = b2 == b3 == c2 == c3 == z2 == z3 == 0
             ok &= this_ok
-            print(f"  clk={clk} inputs={inputs:6s}: x0..x4 wrong in primary cycle {bad0}, "
-                  f"after round 1 {bad1}; busy/done wrong {ctrl_bad}; impossible cell states {nan}"
+            print(f"  clk={clk} inputs={inputs:6s}: x0..x4 wrong in cycle 2: {b2}, cycle 3: {b3}; "
+                  f"busy/done wrong {c2 + c3}; impossible cell states {z2 + z3}"
                   f"  ({n} executions, {dt:.1f} s)  {'OK' if this_ok else 'FAIL'}")
+    for c in (cycles or range(FIRST_CYCLE, LAST_CYCLE + 1)):
+        run = core.run(k0, k1, n0, n1, point=c, seed=seed + 2)
+        b, ctl, z = check(run.nets, run.states, c)
+        this_ok = b == ctl == z == 0
+        ok &= this_ok
+        print(f"  cycle {c:2d} (state after {c - 2:2d} rounds): x0..x4 wrong {b}; busy/done wrong {ctl}; "
+              f"impossible cell states {z}  {'OK' if this_ok else 'FAIL'}")
     return ok
 
 
