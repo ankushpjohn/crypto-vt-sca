@@ -48,8 +48,9 @@ only $2.3\times$ the baseline's traces, and every design leaks most full keys
 within 400\,000 traces. The optimiser also moves leakage into the cycles its cost does not
 see: one cycle later, every single-cycle design has $2.7$--$30\times$ the
 baseline's trace variance. A cost over two cycles keeps the variance at about
-half the baseline's in all 13 cycles an attacker can stop in, but buys only
-$1.3\times$ against the three-column attack ($2.3\times$ with added noise). Vt assignment alone thus
+half the baseline's in all 13 cycles an attacker can stop in, but against the
+three-column attack it gains only one step of our trace grid ($1.3\times$;
+$2.3\times$ with added noise). Vt assignment alone thus
 gives about $2\times$; larger gains need changes to what leaks. A
 reimplementation of LiCSPA fails timing at the tightest period and gives no
 protection at the middle one.
@@ -428,9 +429,9 @@ $\times$ 131\,072 nonces, its own seed), the attacker estimates the mean
 leakage $m_j(h,c)$ for every key class $h$ and nonce class $c$ of every
 column. A hypothesis $h$ is scored by $\sum_c n_c\,(\bar t_c - m_j(h,c))^2$,
 where $\bar t_c$ is the mean of the $n_c$ attack traces in class $c$, both
-sides centred to remove a constant offset between devices. This ranks
-hypotheses exactly as a univariate Gaussian template with pooled noise
-variance does.
+sides centred to remove a constant offset between devices. It ranks the
+hypotheses in the same order as a univariate Gaussian template attack with
+pooled noise variance.
 
 \emph{Three-column template attack.} The same score over the 320 column
 triples $\{j, j+a, j+b\}$ that the linear layer combines: 64 hypotheses (the
@@ -507,10 +508,11 @@ The three-column attack beats the one-column attack on every design,
 including the baseline (90\% at 3006 traces instead of 6792). Against it, the
 low-power \textit{var} design needs 448\,/\,2291\,/\,6792 traces for
 50\,/\,80\,/\,90\%: $2.3\times$ the baseline at every level ($3.0\times$ with
-2000\,pW noise), instead of $15\times$ to more than $59\times$. With half the
-profile the attack on this design needs more traces (8913 at 90\%) while the
-baseline's 90\% count is unchanged, so a larger profile would likely lower the
-$2.3\times$; it is an upper estimate. The design optimised for \textit{key}
+2000\,pW noise), instead of $15\times$ to more than $59\times$. The ratio is
+stable with the size of the attacker's profile: from 256 to 1024 profiling
+keys every design gains at most 0.02 in per-column success, and with 1024 keys
+it is $3.0\times$ (6792 against 2291 traces). Ratios between designs carry
+about one grid step of profile-to-profile noise. The design optimised for \textit{key}
 is the hardest for the one-column attack (50\% at \num{11696} traces,
 $59\times$) but is no better against three columns ($1.7\times$ at 90\%).
 
@@ -518,19 +520,21 @@ The whole-trace cost halves the whole-trace variance at cycle~2 (0.44--0.49
 of the baseline), yet gives only $1.7\times$ against the three-column attack
 and $5.1\times$ against the one-column attack at 90\%. The low-power
 \textit{var} design, with almost twice the whole-trace variance, is at
-least as hard to attack. Total variance therefore predicts the cost of this
-attack poorly; why is an open question.
+least as hard to attack. Total variance predicts this attack's cost poorly
+for two reasons. The total within-key variance is also the attacker's noise,
+so cutting it helps the attacker as well. And per column, the attack keeps the
+best hypothesis over its two partner columns' key bits; in the \textit{var}
+designs wrong partner bits fit almost as well, so only about 42\% of the key
+evidence survives (87--95\% in the others). Whether an attacker that decodes
+the columns jointly could use the rest is untested.
 
-\emph{Full keys.} The three-column attack recovers the full key for 18 of the
-20 baseline keys at 400\,000 traces, and for 6 to 20 of 20 for the security
-designs. These counts are erratic, since one wrong column fails a key, and do
-not rank the designs, but no design withstands a full-key attack at this
-trace count.
+\emph{Full keys.} At 400\,000 traces the three-column attack recovers 18 of 20
+baseline keys and 6 to 20 of 20 for the security designs. These counts are
+erratic and do not rank designs, but no design withstands it.
 
-\emph{TVLA.} At 260 and 300\,ps every Vt design fails within a median of 21
-to 187 traces per group, with or without noise, and the differences between
-designs are within the scatter between keys. Only the clock period matters:
-at 360\,ps with 2000\,pW noise they need 2668--\num{11576} traces.
+\emph{TVLA.} At 260 and 300\,ps every Vt design fails within a median of
+21--187 traces per group, and the differences between designs are within the
+scatter between keys.
 
 \subsection{Leakage in later cycles}
 
@@ -557,7 +561,7 @@ The multi-cycle cost removes the displacement: both its designs stay at
 and 782\,nW ($1.52\times$ the baseline for the low-power one), and score
 1.03--1.08 times their training value on held-out data. Against the attacks
 we have, though, they buy little: at cycle~2 the three-column attack needs
-198\,/\,1745\,/\,3944 traces ($1.3\times$ at 90\%), fewer than for any
+198\,/\,1745\,/\,3944 traces ($1.3\times$ at 90\%, one grid step), fewer than for any
 other security design except the 32k one.
 
 \begin{figure}[t]
@@ -571,8 +575,8 @@ built for cycle~2 move leakage into cycles 3--14.}
 
 \subsection{LiCSPA}
 
-At 260\,ps none of the 16 LiCSPA configurations met timing (worst slack
-$-2.2$ to $-29.9$\,ps): the output multiplexer lies on the critical path,
+At 260\,ps none of the 16 LiCSPA configurations met timing: the output
+multiplexer lies on the critical path,
 and the pinned LVT flip-flops are slower than the SLVT cells the plain design
 can use there. At 300\,ps all configurations met timing at $+4.6$--$8.2\%$
 area, but every one has a larger signal than the baseline (best $1.4\times$,
