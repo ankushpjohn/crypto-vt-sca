@@ -940,3 +940,160 @@ cycle and up to 29× worse in the other twelve.
 **Pending:** the one-column attack at cycle 2 and the three-column attack at
 cycles 2 and 3 on both new designs (running). Lower total variance does not
 by itself mean a harder attack.
+
+### 11.15 Review of the three-column attack (Ayush)
+
+`eval/mc_attack.py` reviewed line by line against `eval/cpa.py`.
+
+- `learn_templates` is correct. Each profiling key's own mean is removed
+  before the sums (`L -= L.mean(axis=1, keepdims=True)`). Removing a
+  constant per key shifts a template row by the same amount for every
+  class, and both template rows and observations are centred over the
+  classes, so the removal only takes noise out. Hypothesis and class are
+  packed the same way (`c0·16 + c1·4 + c2`, first column of the triple in the
+  top bits), and the `np.repeat(L, NT)` weights line up with the flattened
+  `(n, 320)` class array.
+- `attack_key` is the same distance as `distance_curve`: observed class means
+  centred with the class weights, template rows centred without them,
+  Σ_c w_c (obs − pred)², empty classes weighted 0. Rows with any empty template
+  entry score −∞ and are never chosen.
+- `column_scores` is correct. Each column lies in 15 triples (5 words × 3
+  positions), and `_POS_KC` selects the 16 hypotheses consistent with a key
+  class at that position. Within one key all triples are scored on the same
+  traces, so the distances share one noise scale and their sum behaves like
+  a sum of log-likelihoods (a max-marginal approximation).
+
+Two observations:
+
+1. `results/mc/mc_300ps.txt` says empty entries "score as 0", while the code
+   in the repository never chooses them. The reproduction below gives
+   identical numbers with the current code, so only the message's wording
+   was old; the current code prints "hypotheses that need them are never
+   chosen".
+2. With 512 random profiling keys, each (triple, hypothesis) gets about 8
+   keys. 8 pairs get none (the "8 of 20480" rows) and roughly 4% get three or
+   fewer. Their templates are noisier, which makes those hypotheses lose more
+   often when they are the true one, most of all for low-signal designs.
+   This is consistent with the half-profile check moving the `var` design
+   but not the baseline, and supports reading 2.3× as an upper estimate.
+
+**Reproduction** (baseline only, same seeds, WSL Python 3.10, NumPy 1.21 with
+OpenBLAS; console output in `results/mc/mc_check_base_300ps.txt`, 40 min for
+the attack). Every number equals the committed baseline row: per-column /
+triple / key success 0.998 / 0.938 / 0.900, N@50/80/90 = 198 / 1013 / 3006,
+90% intervals [151, 198], [1013, 1330], [2291, 3006]. The profile summary is
+also the same (512 of 1 310 720 template entries empty, median 4070
+executions, 8 of 20 480 incomplete rows). So the attack is deterministic
+across machines and NumPy builds (Windows NumPy 2.4 against WSL NumPy 1.21),
+and the 11.9 results stand.
+
+### 11.16 Three-column attack at cycle 3 (Ayush)
+
+Run on Ankush's `traces_c3_300ps.npz` (sha256 checked; key 0's first 8192
+traces also recomputed independently, zero difference) with the command of
+11.13, task 2 (127 min in WSL). Output in `results/mc/mc_c3_300ps.json` and
+`.txt`. The log reads `attack point: secondary (cycle 3)`, so the cycle-3
+path works. The profile summary is the same as at cycle 2 (512 empty entries,
+8 incomplete rows), as it should be, since it depends only on the profiling
+keys and nonces.
+
+Traces for per-column success at cycle 3, 300 ps, with cycle 2 (11.9) for
+comparison. "Col SR" is per-column success at 400 000 traces (chance 0.25):
+
+| Design | Col SR, cycle 2 | Col SR, cycle 3 | 50% | 80% | 90% | 90%, cycle 2 |
+|---|---|---|---|---|---|---|
+| Baseline | 0.998 | 0.950 | 1745 | 6792 | 20 139 | 3006 |
+| Security `var`, w = 1e-6 | 0.993 | 0.465 | >400k | >400k | >400k | 6792 |
+| Security whole | 1.000 | 0.593 | 5176 | >400k | >400k | 5176 |
+| Security whole, w = 1e-6 | 0.980 | 0.576 | 1013 | >400k | >400k | 5176 |
+
+90% intervals at cycle 3: baseline [1745, 1745] / [6792, 6792] /
+[15 347, 20 139]; whole [3006, 6792] at 50%; whole w = 1e-6 [1013, 1745] at
+50%; everything else >400k.
+
+With 2000 pW noise: baseline 3006 / 15 347 / 34 677 (col SR 0.950); the
+security designs are unchanged (col SR 0.466 / 0.595 / 0.570, the same
+N@50 and >400k above it).
+
+Reading:
+
+- **The three-column attack does not break any security design at cycle 3
+  within 400 000 traces**, although they have 5–29× the baseline's total
+  variance there (11.17). Per-column success stops at 0.47–0.59 and does not
+  rise with more traces. So the extra variance at cycle 3 is not of a form
+  this attack can use, just as the one-column attack could not use it (11.10).
+- **The plateau points to template error, not to noise.** A noise limit
+  would fall with more traces; a plateau means the templates disagree
+  systematically with the attacked keys. At cycle 3 the logic computes
+  round 2, whose leakage depends on many more columns than the triple, so
+  it varies from key to key in ways a per-triple template averaged over
+  512 keys does not capture. The bigger that part (the security designs
+  have most of their fast cells there), the lower the plateau. The baseline
+  shows the same effect, much weaker: 0.950 instead of 0.998.
+- **2000 pW noise hardly matters for the security designs**: their own
+  algorithmic noise is already 3800–12 000 pW (the square root of the
+  whole-trace variance), against about 2300 pW for the baseline.
+- **For the attacker, cycle 2 is still the better cycle for every design.**
+  The baseline is itself 6.7× harder at cycle 3 (20 139 against 3006). An
+  attacker who chooses the cycle therefore gets 3006 on the baseline and
+  5176–6792 on the security designs, both at cycle 2, so the 1.7–2.3× of
+  11.9 is the overall result against this attacker.
+- **This is not a proof of security at cycle 3.** It shows that this
+  attack, with this profile, fails. A larger profile, templates conditioned
+  on more columns, or a model of the round-2 logic could do better, and the
+  total variance is what a TVLA test (`eval/tvla.py`) would flag. The
+  multi-cycle designs of 11.14 remove that question by being below the
+  baseline in every cycle.
+
+### 11.17 Any-cycle evaluator, and the cross-check of the cycle scan (Ayush)
+
+**Interface, in `eval/netlist_eval.py`.** `point` accepts a cycle number
+c = 2..14, with `primary` = 2 and `secondary` = 3 as aliases
+(`netlist_eval.cycle_of`; `point_arg` for argparse). `Core.run(...,
+point=c)` returns cycle c's states in `run.states` and its nets in
+`run.nets`; `secondary=True` still adds the following cycle in
+`run.nets_next`, so `quiet_cells.py` works unchanged. `scoring.py` and
+`traces.py` accept `--point c`; `cpa.py` and `mc_attack.py` take the point
+from the trace file, and `mc_attack.py` now logs it as `attack point:
+secondary (cycle 3)`. All random draws happen before the first cycle, so for
+`primary` and `secondary` the new code gives bit-identical scores and traces
+to the old code (checked on the same machine). It also reproduces
+`results/cycle3/scores_c2.json` and `scores_c3.json` to within 1.4·10⁻⁶
+relative (different NumPy builds).
+
+**Valid range, from `rtl/ascon_core.v`, and the self-check.** On the `start`
+edge `round` ← 0 and `running` ← 1. In cycles 2–13 `round` = c − 2,
+`busy` = 1, `done` = 0. At the end of cycle 13 (`last`) `running` ← 0 and
+`done` ← 1, so cycle 14 holds `init_states[12]` with `busy` = 0, `done` = 1.
+From cycle 15 the free-running register applies a round with the constant
+`{~12, 12}` = 0x3c, which the model does not describe. `python3
+eval/netlist_eval.py` now checks x0..x4, `busy` and `done` in every cycle
+2–14, and all pass. This agrees with the stand-in.
+
+**Cross-check of the provisional scan** (`eval/cycle_scan.py`,
+`results/cycles/`). The whole-trace variance per cycle is computed exactly
+as `eval/wholevar.py` defines it (8 random keys × 4096 nonces, seed 7,
+unbiased variance per key, mean over keys), with the same keys, nonces and
+simulation seeds as `WholeData`, which it reproduces exactly at cycle 2
+(3 736 748 and 3 203 814 pW² for the baseline and `var`). The function
+lives in `cycle_scan.py`, so `wholevar.py` is untouched. Result, as a ratio
+to the baseline in the same cycle:
+
+| Cycle | Baseline (pW²) | `var` | `var`, w = 1e-6 | whole | whole, w = 1e-6 | `var`, 32 768 nonces |
+|---|---|---|---|---|---|---|
+| 2 | 3.74M | 0.86 | 0.82 | 0.49 | 0.44 | 1.28 |
+| 3 | 5.36M | 29.27 | 2.70 | 26.71 | 5.00 | 23.99 |
+| 4–14 | 5.23–5.37M | 28.54–30.01 | 2.73–2.83 | 26.23–27.66 | 5.02–5.18 | 23.41–24.54 |
+
+This agrees with the provisional table in 11.13 to every digit it prints,
+so the stand-in can be deleted. The full per-cycle table is in
+`results/cycles/scan_300ps.md` (run on Ayush's laptop, 291 s; the same
+numbers as a run on a different machine and NumPy build).
+
+The scan also gives the per-column scores in every cycle. The security
+designs' per-column `var` peaks at cycle 3 (0.55–8.4 M pW²). From cycle 4
+on it scatters around zero in both signs, within the estimation noise
+(which grows with the trace variance), for every design. So the cycles
+differ in how a one-column attacker sees them (cycle 3 is the worst, later
+cycles show nothing), but not in total variance: after round 1 every cycle
+looks the same, and a cost over cycles 2 and 3 covers all thirteen.
