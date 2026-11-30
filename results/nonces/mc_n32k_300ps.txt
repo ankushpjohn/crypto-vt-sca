@@ -1,0 +1,42 @@
+﻿attack point: primary
+20 keys x 400000 traces, 3 designs; profiling 512 keys x 32768 nonces
+  profiling key 32/512 (133 s)
+  profiling key 64/512 (280 s)
+  profiling key 96/512 (554 s)
+  profiling key 128/512 (849 s)
+  profiling key 160/512 (983 s)
+  profiling key 192/512 (1119 s)
+  profiling key 224/512 (1254 s)
+  profiling key 256/512 (1388 s)
+  profiling key 288/512 (1524 s)
+  profiling key 320/512 (1657 s)
+  profiling key 352/512 (1793 s)
+  profiling key 384/512 (1928 s)
+  profiling key 416/512 (2064 s)
+  profiling key 448/512 (2199 s)
+  profiling key 480/512 (2335 s)
+  profiling key 512/512 (2469 s)
+  warning: 512 of 1310720 template entries have no data; hypotheses that need them are never chosen
+  template entries: min 0, median 4070 executions
+  hypotheses without a complete template row: 8 of 20480
+
+noise 0 pW
+  design                          col SR triple SR  key SR     N@0.5     N@0.8     N@0.9
+  leakage_300ps                    0.998     0.938   0.900       198      1013      3006
+                                 90% CI over keys: N@0.5 [151, 198]  N@0.8 [1013, 1330]  N@0.9 [2291, 3006]
+  security_var_300ps               0.997     0.709   0.800       448      2291      5176
+                                 90% CI over keys: N@0.5 [341, 448]  N@0.8 [1745, 2291]  N@0.9 [3944, 5176]
+  security_var_300ps_n32k          1.000     0.604   1.000       341      1330      2291
+                                 90% CI over keys: N@0.5 [341, 448]  N@0.8 [1330, 1330]  N@0.9 [1745, 2291]
+
+noise 2000 pW
+  design                          col SR triple SR  key SR     N@0.5     N@0.8     N@0.9
+  leakage_300ps                    0.996     0.934   0.800       341      2291      5176
+                                 90% CI over keys: N@0.5 [341, 448]  N@0.8 [2291, 2291]  N@0.9 [5176, 6792]
+  security_var_300ps               0.996     0.688   0.800      1013      5176      8913
+                                 90% CI over keys: N@0.5 [1013, 1330]  N@0.8 [3944, 5176]  N@0.9 [8913, 11696]
+  security_var_300ps_n32k          1.000     0.576   1.000       588      2291      3944
+                                 90% CI over keys: N@0.5 [448, 772]  N@0.8 [2291, 3006]  N@0.9 [3944, 3944]
+
+wrote results/nonces/mc_n32k_300ps.json (3188 s)
+elapsed 01:27:22.0610157
