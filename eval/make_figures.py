@@ -14,11 +14,13 @@ Reads (whatever exists; missing files are skipped with a note):
   results/licspa/licspa_<p>ps_timing_failures.txt
   results/cycles/scan_300ps.json    whole-trace variance per cycle (eval/cycle_scan.py)
   results/key/scan_300ps.json       the same for the key and multi-cycle designs
+  results/{cpa_300ps*,mc/,key/,multicycle/,nonces/}  one- and three-column attacks, 300 ps
 
 Writes to results/figures/:
   fig_success_curves.{png,pdf}   per-column success vs traces, one panel per clock period
   fig_signal_vs_power.{png,pdf}  300 ps: signal vs total leakage for every design
-  fig_cycles.{png,pdf}           300 ps: whole-trace variance in every cycle 2-14
+  fig_cycles.{png,pdf}           300 ps: whole-trace variance in every cycle 2-14 (not in the report)
+  fig_collapse.{png,pdf}         300 ps: traces for 90% success, one- vs three-column attack (Fig. 3)
   summary.md                     all tables (headroom, attack, noise, LiCSPA sweep, HW attack)
 
 Only the standard library, NumPy and matplotlib (Ubuntu: sudo apt install python3-matplotlib).
@@ -268,7 +270,7 @@ def fig_signal_power(scores, lic, notes, p=300):
 
 
 # --------------------------------------------------------------------------
-# Figure: whole-trace variance in every cycle at 300 ps (Fig. 4 in the report)
+# Figure: whole-trace variance in every cycle at 300 ps (no longer in the report)
 # --------------------------------------------------------------------------
 
 CYCLE_SCANS = (RES / "cycles" / "scan_300ps.json", RES / "key" / "scan_300ps.json")
@@ -327,6 +329,90 @@ def fig_cycles(notes):
     for ext in ("png", "pdf"):
         fig.savefig(OUT / f"fig_cycles.{ext}", dpi=200, facecolor="white", bbox_inches="tight")
     plt.close(fig)
+
+
+# --------------------------------------------------------------------------
+# Figure: one- vs three-column attack at 300 ps (Fig. 3 in the report)
+# --------------------------------------------------------------------------
+
+COLLAPSE_ROWS = [
+    # label, (one-column result file, design), (three-column result file, design)
+    ("Timing-driven baseline", ("cpa_300ps.json", "leakage_300ps"), ("mc/mc_300ps.json", "leakage_300ps")),
+    ("var", ("cpa_300ps.json", "security_var_300ps"), ("nonces/mc_n32k_300ps.json", "security_var_300ps")),
+    ("var, low power", ("cpa_300ps_lw.json", "security_var_300ps_lw1e-6"), ("mc/mc_300ps.json", "security_var_300ps_lw1e-6")),
+    ("var, 32k", ("nonces/cpa_n32k_300ps.json", "security_var_300ps_n32k"), ("nonces/mc_n32k_300ps.json", "security_var_300ps_n32k")),
+    ("key", ("key/cpa_c2_300ps.json", "security_key_300ps"), ("key/mc_c2_300ps.json", "security_key_300ps")),
+    ("Whole-trace", ("cpa_300ps_whole.json", "security_whole_300ps"), ("mc/mc_300ps.json", "security_whole_300ps")),
+    ("Whole-trace, low power", ("cpa_300ps_whole.json", "security_whole_300ps_lw1e-6"), ("mc/mc_300ps.json", "security_whole_300ps_lw1e-6")),
+    ("Multi-cycle", ("multicycle/cpa_c2_300ps.json", "security_whole_c23_300ps"), ("multicycle/mc_c2_300ps.json", "security_whole_c23_300ps")),
+    ("Multi-cycle, low power", ("multicycle/cpa_c2_300ps.json", "security_whole_c23_300ps_lw1e-6"), ("multicycle/mc_c2_300ps.json", "security_whole_c23_300ps_lw1e-6")),
+]
+
+
+def fig_collapse(notes, level="0.9", nmax=400000):
+    """Traces for 90% per-column success (no noise, cycle 2) with 90% bootstrap
+    intervals: one-column (open) vs three-column (filled) template attack."""
+    def rec(f, name):
+        d = load(RES / f)
+        v = d["results"]["0.0"][name] if d else None
+        return (v["n_at_col_sr"][level], v["n_ci90"][level]) if v else None
+    rows = [(lab, rec(*one), rec(*three)) for lab, one, three in COLLAPSE_ROWS]
+    missing = [lab for lab, a, b in rows if a is None or b is None]
+    if missing or not rows:
+        notes_add(notes, f"fig_collapse: results missing for {missing}; figure skipped")
+        return
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    c1, c3 = "#2a78d6", "#eb6834"                      # one-column, three-column
+    rc = {"font.family": "serif", "mathtext.fontset": "cm", "font.size": 7,
+          "axes.edgecolor": INK2, "axes.labelcolor": INK, "xtick.color": INK2,
+          "ytick.color": INK2, "axes.linewidth": 0.6, "pdf.fonttype": 42}
+    with plt.rc_context(rc):
+        fig, ax = plt.subplots(figsize=(3.5, 2.45))
+        ax.set_xscale("log")
+        ax.set_xlim(8e2, 9e5)
+        ax.grid(True, axis="x", which="major", color=GRID, linewidth=0.6)
+        ax.set_axisbelow(True)
+        for s in ("top", "right"):
+            ax.spines[s].set_visible(False)
+        (base1, _), (base3, _) = rows[0][1], rows[0][2]
+        ax.axvline(base1, color=c1, lw=0.7, ls=":")
+        ax.axvline(base3, color=c3, lw=0.7, ls=":")
+        ax.axvline(nmax, color=INK2, lw=0.6)
+        ax.text(nmax * 1.08, len(rows) - 0.35, "400k\nlimit", fontsize=5.8, color=INK2, va="top")
+        for i, (lab, (n1, ci1), (n3, ci3)) in enumerate(rows):
+            y = len(rows) - 1 - i
+            x1 = n1 if n1 is not None else nmax * 1.35
+            ax.plot([x1, n3], [y, y], color=GRID, lw=2.2, zorder=1, solid_capstyle="round")
+            ax.plot(ci3, [y - 0.13] * 2, color=c3, lw=1.0, zorder=2)
+            ax.plot([n3], [y - 0.13], "o", ms=4.2, color=c3, zorder=3)
+            if n1 is None:
+                ax.plot([nmax * 1.35], [y + 0.13], marker=">", ms=4.5, color=c1, zorder=3)
+            else:
+                ax.plot([ci1[0], ci1[1] if ci1[1] is not None else nmax], [y + 0.13] * 2,
+                        color=c1, lw=1.0, zorder=2)
+                ax.plot([n1], [y + 0.13], "o", ms=4.2, mfc="white", mec=c1, mew=1.1, zorder=3)
+            ax.text(8.7e2, y, f"{n3 / base3:.1f}×" if i else "1×", fontsize=6.2,
+                    color=c3, ha="left", va="center")
+        ax.set_yticks(range(len(rows)))
+        ax.set_yticklabels([r[0] for r in reversed(rows)])
+        for t in ax.get_yticklabels():
+            if t.get_text().startswith(("var", "key")):
+                t.set_fontstyle("italic")
+        ax.set_ylim(-0.6, len(rows) - 0.4)
+        ax.set_xlabel("Traces for 90% per-column success")
+        ax.tick_params(axis="y", length=0)
+        h = [plt.Line2D([], [], marker="o", ls="", mfc="white", mec=c1, mew=1.1, ms=4.2, label="one-column"),
+             plt.Line2D([], [], marker="o", ls="", color=c3, ms=4.2, label="three-column"),
+             plt.Line2D([], [], marker=">", ls="", color=c1, ms=4.5, label="not reached"),
+             plt.Line2D([], [], ls=":", color=INK2, lw=0.8, label="baseline")]
+        ax.legend(handles=h, loc="lower center", bbox_to_anchor=(0.42, 1.0), ncol=4, frameon=False,
+                  fontsize=6.3, handletextpad=0.2, columnspacing=1.0)
+        fig.savefig(OUT / "fig_collapse.png", dpi=300, bbox_inches="tight", pad_inches=0.02, facecolor="white")
+        fig.savefig(OUT / "fig_collapse.pdf", bbox_inches="tight", pad_inches=0.02)
+        plt.close(fig)
 
 
 # --------------------------------------------------------------------------
@@ -454,6 +540,7 @@ def main() -> int:
     fig_success(att, failures, notes)
     fig_signal_power(scores, lic, notes)
     fig_cycles(notes)
+    fig_collapse(notes)
 
     lic_fail = {p: n for p, n in failures.items()}
     grid = next((r[2] for row in att.values() for r in row.values()), [10, 13])
@@ -483,7 +570,7 @@ def main() -> int:
     (OUT / "summary.md").write_text("\n".join(md), encoding="utf-8")
     print("\n".join(md))
     print(f"\nwrote {OUT.relative_to(ROOT)}/: fig_success_curves.png/.pdf, "
-          f"fig_signal_vs_power.png/.pdf, fig_cycles.png/.pdf, summary.md")
+          f"fig_signal_vs_power.png/.pdf, fig_cycles.png/.pdf, fig_collapse.png/.pdf, summary.md")
     return 0
 
 

@@ -93,9 +93,9 @@ and sequential cells and adding no logic;
 Ascon-AEAD128 netlist, simulated static-power traces and per-cell
 key-dependent leakage;
 \item an evaluation at three clock periods against a timing-driven
-assignment and a reimplementation of LiCSPA~\cite{licspa}, under one-column
-and three-column template attacks, CPA and TVLA, at every cycle an attacker
-can stop in;
+assignment and a reimplementation of LiCSPA~\cite{licspa} under a one-column
+template attack, CPA and TVLA, under a three-column template attack at 300
+and 360\,ps, and a scan of every cycle an attacker can stop in at 300\,ps;
 \item the finding that each cost moves leakage to where it does not look,
 into combinations of columns and into later cycles, so that the gain against
 the strongest attack we built is about $2\times$, not the $15$--$34\times$ the
@@ -125,10 +125,10 @@ separately; 64 columns give the 128-bit key.
 Moradi gave the first practical key recovery from static
 power~\cite{moradi2014}; Moos et al.\ showed that threshold implementations
 do not raise its complexity much~\cite{moos2017}. Bhandari et al.\ studied
-the role of standard cells, sweeping the Vt flavour of the state-register
-flip-flops, but the Vt choices outside the swept registers were made by a
-delay-driven timing repair with no security term~\cite{bhandari2024}. LiCSPA replaces randomly chosen state
-flip-flops with pairs of LVT flip-flops, one chosen at random per operation,
+the role of standard cells by swapping state-register flip-flops to LVT; the
+other cells' Vt came from commercial synthesis and a delay-driven timing
+repair, neither with a security term~\cite{bhandari2024}. LiCSPA replaces randomly chosen state
+flip-flops with pairs of LVT flip-flops, one chosen at random each cycle,
 and reports $79$--$96\times$ more traces at a few percent area on
 AES~\cite{licspa}. ASCENT searches synthesis recipes with learning and tree
 search to improve resilience, but changes Vt only indirectly and can raise
@@ -190,9 +190,7 @@ driving all 320 state flip-flops and would set the clock period instead of
 the round logic. The RTL is checked against a Python reference model, which
 reproduces all 1089 official Ascon-AEAD128 known-answer tests, on 2000
 vectors, comparing the state after every round and the control outputs,
-including runs aborted by a restart or reset. This testbench found one
-control bug (a false \texttt{done} when restarted in the cycle before
-completion), since fixed.
+including runs aborted by a restart or reset.
 
 Yosys~\cite{yosys} maps the core to the RVT library with ABC, with fanout
 capped at 16. The netlist has 3040 cells of 28 types (326 flip-flops,
@@ -286,7 +284,7 @@ leakage averaged over its states). The \emph{security-driven} assignments
 use one of the security costs $C$. A \emph{low-power} variant adds total
 leakage: $\mathit{cost} = C/C_\text{RVT} + w\cdot P_\text{leak}$, with $C$
 normalised to its value for an all-RVT design (at cycle~2 for the multi-cycle
-cost), $P_\text{leak}$ in pW and $w=10^{-6}$ unless stated. A run takes 2--10 minutes.
+cost), $P_\text{leak}$ in pW and $w=10^{-6}$ unless stated. 
 
 \subsection{LiCSPA reimplementation}
 
@@ -296,8 +294,8 @@ its value, and a multiplexer selects the output. We protect 24 randomly chosen
 state bits (7.5\% of the state register), with either minimum-size flip-flops
 or random sizes (ASAP7 offers x1--x3, the original used X2--X8), synthesise
 each configuration with the same recipe, pin the protected flip-flops to LVT,
-and assign all other cells with the timing-driven loop. The original does not
-say when the control bit changes; we hold it constant for a run (one random
+and assign all other cells with the timing-driven loop. The original changes
+the control bit randomly from cycle to cycle; we hold it constant for a run (one random
 bit per state bit per encryption), so the multiplexer can use it directly.
 Eight configurations of each kind are generated per period, and the one with
 the lowest signal is attacked.
@@ -502,7 +500,8 @@ At 300\,ps the security-driven design cuts \textit{var} $26\times$ but the
 whole-trace variance only $1.17\times$ (\num{3.20e6} against
 \num{3.74e6}\,pW$^2$): most of the remaining variance depends on several
 columns together. The three-column attack targets exactly this part.
-Table~\ref{tab:mc} compares both attacks at 300\,ps on every security cost.
+Table~\ref{tab:mc} and Fig.~\ref{fig:collapse} compare both attacks at
+300\,ps on every security cost.
 
 The three-column attack beats the one-column attack on every design,
 including the baseline (90\% at 3006 traces instead of 6792). Against it, the
@@ -538,8 +537,8 @@ scatter between keys.
 
 \subsection{Leakage in later cycles}
 
-Fig.~\ref{fig:cycles} shows the whole-trace variance in each cycle an
-attacker can stop in. From cycle~3 on every cycle looks alike, and every
+Table~\ref{tab:mc} gives the whole-trace variance over cycles 3--14, where
+the attacker can also stop the clock. From cycle~3 on every cycle looks alike, and every
 single-cycle design leaks more than the baseline: $2.7\times$ (low-power
 \textit{var}) to $30\times$ (\textit{var}). The reason is 376 cells that are
 constant at cycle~2 for a fixed key but switch at cycle~3. Both single-cycle
@@ -566,11 +565,12 @@ other security design except the 32k one.
 
 \begin{figure}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/fig_cycles.pdf}
-\caption{Whole-trace variance (key fixed, over random nonces) in each cycle
-in which the attacker can stop the clock, 300\,ps designs, log scale. Costs
-built for cycle~2 move leakage into cycles 3--14.}
-\label{fig:cycles}
+\includegraphics[width=\columnwidth]{figures/fig_collapse.png}
+\caption{Traces for 90\% per-column success at 300\,ps, cycle~2, no added
+noise, with 90\% bootstrap intervals over 20 keys: one-column (open) and
+three-column (filled) template attack; arrow: not reached in 400\,000
+traces. Dotted: the baseline. Left: three-column ratio to the baseline.}
+\label{fig:collapse}
 \end{figure}
 
 \subsection{LiCSPA}
@@ -586,12 +586,18 @@ optimiser needs 460--682 LVT cells instead of the baseline's 359, and these
 leak more key-dependent signal than the randomised flip-flops hide.
 
 At 360\,ps the extra fast cells are no longer needed and LiCSPA becomes
-effective: $8.8\times$ at 50\% and $15\times$ at 80\%, better than our
+effective against the one-column attack: $8.8\times$ at 50\% and $15\times$
+at 80\%, better than our
 assignments at this period, at $+7.8\%$ area and $2.0\times$ the baseline's
 leakage. Its \textit{var} is still $2.1\times$ the baseline's, but its SNR is
 $4.1\times$ lower: LiCSPA works mainly by adding noise, which our signal
-cannot capture. Its noise, from 48 LVT flip-flops in random states, is
-roughly fixed, so it dominates only when the rest of the core leaks little.
+cannot capture. Against the three-column attack without noise it needs
+$3.0$--$11.5\times$ the baseline's traces (our designs $1.3$--$2.3\times$),
+but with 2000\,pW of noise no design gains more than $1.7\times$, and LiCSPA
+needs fewer traces than the baseline for 50\% (2291 against 5176). Its
+noise, from 48 LVT flip-flops in random states, is roughly fixed, so it
+dominates only when the rest of the core leaks little and the measurement is
+quiet.
 
 %======================================================================
 \section{Discussion and Limitations}
@@ -620,10 +626,9 @@ Larger gains need changes to the leakage itself: leakage-balanced cells such
 as LiCSPA's pairs, or masking.
 
 \emph{Scope.} The optimisation is greedy; only the typical corner was
-evaluated; the three-column attack, the whole-trace and multi-cycle costs and
-the cycle scan were run at 300\,ps only; 20 keys per design resolve trace
-counts to one grid step. The low-power and 260 and 360\,ps designs were not
-retrained on more nonces.
+evaluated; the whole-trace and multi-cycle costs and the cycle scan were run
+at 300\,ps only, the three-column attack at 300 and 360\,ps; 20 keys per design resolve trace
+counts to one grid step.
 
 %======================================================================
 \section{Conclusion}
@@ -637,17 +642,10 @@ every single-cycle cost pushes leakage into the cycles it does not measure. A
 cost over two cycles keeps the leakage below the baseline's in every cycle
 but buys only $1.3$--$2.3\times$ against that attack. Vt assignment alone is
 therefore worth about $2\times$; it should be combined with countermeasures
-that change what leaks, such as LiCSPA, which outperforms it at relaxed clock
-periods but fails timing or increases the signal at tight ones.
-
-\section*{Author Contributions}
-
-A.\,P.\,John: Ascon RTL and verification flow, synthesis and timing, the
-greedy Vt optimiser, the whole-trace and multi-cycle costs, TVLA and the
-three-column attack. A.\,Kumar: reference model review, netlist evaluator,
-signal scoring, the \textit{var} and \textit{key} costs, LiCSPA, traces and
-attacks, the any-cycle evaluator, figures. Code, netlists and results are at
-\url{https://github.com/ankushpjohn/crypto-vt-sca}.
+that change what leaks, such as LiCSPA. At 360\,ps LiCSPA outperforms our
+assignments only without measurement noise: its protection is noise of its
+own, which 2000\,pW of measurement noise drowns. At tighter periods it fails
+timing or increases the signal.
 
 \section*{AI Usage Statement}
 
@@ -673,10 +671,11 @@ Integr. Circuits Syst.}, vol.~43, no.~12, pp.~4439--4452, Dec. 2024.
 R.~Karri, and J.~Knechtel, ``LiCSPA: Lightweight countermeasure against
 static power side-channel attacks,'' in \emph{Proc. IEEE Int. Symp. Circuits
 Syst. (ISCAS)}, London, UK, 2025, pp.~1--5.
-\bibitem{ascent} J.~Bhandari, A.~B.~Chowdhury, M.~Nabeel, O.~Sinanoglu,
+\bibitem{ascent} J.~Bhandari, A.~B.~Chowdhury, O.~Sinanoglu,
 S.~Garg, R.~Karri, and J.~Knechtel, ``ASCENT: Amplifying power side-channel
 resilience via learning \& Monte-Carlo tree search,'' in \emph{Proc.
-IEEE/ACM Int. Conf. Computer-Aided Design (ICCAD)}, 2024. arXiv:2406.19549.
+IEEE/ACM Int. Conf. Computer-Aided Design (ICCAD)}, 2024,
+doi:10.1145/3676536.3676821. arXiv:2406.19549.
 \bibitem{sp800232} National Institute of Standards and Technology,
 ``Ascon-based lightweight cryptography standards for constrained devices,''
 NIST SP 800-232, 2025.
