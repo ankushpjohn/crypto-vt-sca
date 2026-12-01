@@ -1,0 +1,11 @@
+20 experiments (keys) x 400000 traces, model distance
+
+noise 0.0 pW
+  assignment                         SNR  col SR@N  key SR@N     N@0.5     N@0.8     N@0.9   N90 key
+  licspa_360ps_24b_random_cfg2  1.87e-03     0.887     0.000      1745     26426   >400000   >400000
+                               90% CI over keys: N@0.5 [772, 2291]  N@0.8 [26426, 34677]  N@0.9 [>400000, >400000]
+
+noise 2000.0 pW
+  assignment                         SNR  col SR@N  key SR@N     N@0.5     N@0.8     N@0.9   N90 key
+  licspa_360ps_24b_random_cfg2  3.38e-04     0.859     0.000     11696    177033   >400000   >400000
+                               90% CI over keys: N@0.5 [8913, 15347]  N@0.8 [102814, 232304]  N@0.9 [>400000, >400000]

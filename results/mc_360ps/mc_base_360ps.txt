@@ -1,0 +1,33 @@
+attack point: primary (cycle 2)
+20 keys x 400000 traces, 1 designs; profiling 512 keys x 32768 nonces
+  profiling key 32/512 (211 s)
+  profiling key 64/512 (490 s)
+  profiling key 96/512 (752 s)
+  profiling key 128/512 (898 s)
+  profiling key 160/512 (979 s)
+  profiling key 192/512 (1060 s)
+  profiling key 224/512 (1141 s)
+  profiling key 256/512 (1221 s)
+  profiling key 288/512 (1301 s)
+  profiling key 320/512 (1383 s)
+  profiling key 352/512 (1463 s)
+  profiling key 384/512 (1545 s)
+  profiling key 416/512 (1624 s)
+  profiling key 448/512 (1705 s)
+  profiling key 480/512 (1784 s)
+  profiling key 512/512 (1864 s)
+  warning: 512 of 1310720 template entries have no data; hypotheses that need them are never chosen
+  template entries: min 0, median 4070 executions
+  hypotheses without a complete template row: 8 of 20480
+
+noise 0 pW
+  design                          col SR triple SR  key SR     N@0.5     N@0.8     N@0.9
+  leakage_360ps                    0.992     0.923   0.550       115       772      1330
+                                 90% CI over keys: N@0.5 [115, 151]  N@0.8 [772, 1013]  N@0.9 [1330, 1745]
+
+noise 2000 pW
+  design                          col SR triple SR  key SR     N@0.5     N@0.8     N@0.9
+  leakage_360ps                    0.987     0.868   0.400      5176     34677     59710
+                                 90% CI over keys: N@0.5 [3944, 6792]  N@0.8 [26426, 34677]  N@0.9 [45503, 59710]
+
+wrote results/mc_360ps/mc_base_360ps.json (2100 s)

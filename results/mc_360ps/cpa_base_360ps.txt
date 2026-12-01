@@ -1,0 +1,11 @@
+20 experiments (keys) x 400000 traces, model distance
+
+noise 0.0 pW
+  assignment                         SNR  col SR@N  key SR@N     N@0.5     N@0.8     N@0.9   N90 key
+  leakage_360ps                 7.73e-03     0.942     0.000       198      1745      8913   >400000
+                               90% CI over keys: N@0.5 [151, 260]  N@0.8 [1330, 2291]  N@0.9 [5176, 11696]
+
+noise 2000.0 pW
+  assignment                         SNR  col SR@N  key SR@N     N@0.5     N@0.8     N@0.9   N90 key
+  leakage_360ps                 2.02e-04     0.917     0.000      6792     78352    304830   >400000
+                               90% CI over keys: N@0.5 [5176, 8913]  N@0.8 [59710, 78352]  N@0.9 [232304, 304830]

@@ -1,0 +1,41 @@
+attack point: primary (cycle 2)
+20 keys x 400000 traces, 3 designs; profiling 512 keys x 32768 nonces
+  profiling key 32/512 (225 s)
+  profiling key 64/512 (425 s)
+  profiling key 96/512 (653 s)
+  profiling key 128/512 (829 s)
+  profiling key 160/512 (1111 s)
+  profiling key 192/512 (1383 s)
+  profiling key 224/512 (1614 s)
+  profiling key 256/512 (1809 s)
+  profiling key 288/512 (2053 s)
+  profiling key 320/512 (2319 s)
+  profiling key 352/512 (2568 s)
+  profiling key 384/512 (2779 s)
+  profiling key 416/512 (2940 s)
+  profiling key 448/512 (3108 s)
+  profiling key 480/512 (3329 s)
+  profiling key 512/512 (3564 s)
+  warning: 512 of 1310720 template entries have no data; hypotheses that need them are never chosen
+  template entries: min 0, median 4070 executions
+  hypotheses without a complete template row: 8 of 20480
+
+noise 0 pW
+  design                          col SR triple SR  key SR     N@0.5     N@0.8     N@0.9
+  leakage_360ps                    0.992     0.923   0.550       115       772      1330
+                                 90% CI over keys: N@0.5 [115, 151]  N@0.8 [772, 1013]  N@0.9 [1330, 1745]
+  security_var_360ps               0.993     0.873   0.650       260      1330      2291
+                                 90% CI over keys: N@0.5 [198, 341]  N@0.8 [1013, 1330]  N@0.9 [1745, 2291]
+  security_var_360ps_lw1e-6        1.000     0.885   1.000       198      1013      1745
+                                 90% CI over keys: N@0.5 [198, 260]  N@0.8 [1013, 1330]  N@0.9 [1745, 1745]
+
+noise 2000 pW
+  design                          col SR triple SR  key SR     N@0.5     N@0.8     N@0.9
+  leakage_360ps                    0.987     0.868   0.400      5176     34677     59710
+                                 90% CI over keys: N@0.5 [3944, 6792]  N@0.8 [26426, 34677]  N@0.9 [45503, 59710]
+  security_var_360ps               0.992     0.802   0.650      8913     34677     59710
+                                 90% CI over keys: N@0.5 [6792, 8913]  N@0.8 [34677, 45503]  N@0.9 [59710, 78352]
+  security_var_360ps_lw1e-6        0.997     0.804   0.800      8913     45503     78352
+                                 90% CI over keys: N@0.5 [8913, 11696]  N@0.8 [34677, 45503]  N@0.9 [59710, 78352]
+
+wrote results/mc_360ps/mc_vt_360ps.json (4610 s)

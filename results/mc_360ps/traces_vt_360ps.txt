@@ -1,0 +1,24 @@
+  experiment 1/20 done (56 s)
+  experiment 2/20 done (107 s)
+  experiment 3/20 done (155 s)
+  experiment 4/20 done (204 s)
+  experiment 5/20 done (253 s)
+  experiment 6/20 done (302 s)
+  experiment 7/20 done (349 s)
+  experiment 8/20 done (398 s)
+  experiment 9/20 done (445 s)
+  experiment 10/20 done (493 s)
+  experiment 11/20 done (542 s)
+  experiment 12/20 done (588 s)
+  experiment 13/20 done (636 s)
+  experiment 14/20 done (684 s)
+  experiment 15/20 done (731 s)
+  experiment 16/20 done (780 s)
+  experiment 17/20 done (828 s)
+  experiment 18/20 done (875 s)
+  experiment 19/20 done (923 s)
+  experiment 20/20 done (974 s)
+leakage_360ps                mean    143.41 nW   std within a key   331.52 pW
+security_var_360ps           mean    581.64 nW   std within a key   359.37 pW
+security_var_360ps_lw1e-6    mean    158.98 nW   std within a key   325.13 pW
+wrote results/raw/traces_vt_360ps.npz
